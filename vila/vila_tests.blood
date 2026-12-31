@@ -1,0 +1,125 @@
+namespace vila
+
+fn parada() -> Entrada { entrada(0, 0, 0, 0) }
+
+/// Um jogo já na praça, com a conversa de abertura terminada.
+fn na_praca() -> Jogo {
+    let j = novo()
+    j.cena = .Praca
+    j
+}
+
+fn poe(mut j: Jogo, x: f64, y: f64) {
+    j.x = x
+    j.y = y
+}
+
+fn anda(mut j: Jogo, e: Entrada, quadros: i64) { for _i in 0..quadros { passo(mut j, e, 0.016) } }
+
+test "sem ninguém olhando ela é só ela" {
+    let j = na_praca()
+    assert sou(j) == 0
+}
+
+test "a heroína existe só enquanto o menino olha, e não corre" {
+    let j = na_praca()
+    poe(mut j, 1118.0, 760.0)
+    anda(mut j, parada(), 2)
+    assert poder(j, 1)
+    let x = j.x
+    anda(mut j, Entrada { dx: 1.0, corre: true, ..parada() }, 30)
+    assert !j.correndo
+    assert j.x - x < 70.0
+    j.gente[CRIANCA].crenca = 0
+    anda(mut j, parada(), 2)
+    assert !poder(j, 1)
+}
+
+test "três olhares ao mesmo tempo dividem" {
+    let j = na_praca()
+    for i in 0..3 { j.gente[i].ve = true }
+    assert sou(j) == 16
+    assert !poder(j, 0) && !poder(j, 1) && !poder(j, 2)
+}
+
+test "o ferreiro de costas não vê" {
+    let j = na_praca()
+    poe(mut j, 330.0, 560.0)
+    j.gente[FERREIRO].costas = true
+    assert !ve_moca(j, FERREIRO)
+    j.gente[FERREIRO].costas = false
+    assert ve_moca(j, FERREIRO)
+}
+
+test "sem versão nem chave o portão não abre" {
+    let j = na_praca()
+    poe(mut j, 1650.0, 575.0)
+    j.gente[GUARDA].modo = 9
+    anda(mut j, Entrada { segura: true, ..parada() }, 300)
+    assert !j.portao
+}
+
+test "com a chave o portão abre se o guarda está longe" {
+    let j = na_praca()
+    poe(mut j, 1650.0, 575.0)
+    j.chave = true
+    j.gente[GUARDA].modo = 9
+    j.gente[GUARDA].x = 700.0
+    anda(mut j, Entrada { segura: true, ..parada() }, 160)
+    assert j.portao && j.como == 2
+}
+
+test "a fechadura acorda o guarda que está perto" {
+    let j = na_praca()
+    poe(mut j, 1650.0, 575.0)
+    j.chave = true
+    anda(mut j, Entrada { segura: true, ..parada() }, 160)
+    assert !j.portao
+}
+
+test "furtar na frente do menino apaga a heroína" {
+    let j = na_praca()
+    j.gente[CRIANCA].ve = true
+    furta(mut j)
+    assert j.martelo && j.gente[CRIANCA].crenca == 0
+    assert j.gente[FERREIRO].crenca == 2
+}
+
+test "devolver o martelo desfaz a ladra, e furtar de novo a traz de volta" {
+    let j = na_praca()
+    furta(mut j)
+    devolve(mut j)
+    assert j.gente[FERREIRO].crenca == 0 && !j.martelo
+    furta(mut j)
+    assert j.gente[FERREIRO].crenca == 1
+}
+
+test "o boato que ninguém pega esfria a viúva" {
+    let j = na_praca()
+    furta(mut j)
+    anoitece(mut j)
+    assert j.boato == 2
+    j.falas.clear()
+    j.gente[FERREIRO].modo = 9
+    j.boato_t = 33.9
+    passo_boato(mut j, 0.2)
+    assert j.boato == 3 && j.gente[VIUVA].crenca == 0
+}
+
+test "a viúva que duvidou volta a acreditar com a verdade" {
+    let j = na_praca()
+    j.gente[VIUVA].crenca = 0
+    fala_viuva(mut j)
+    assert j.escolha == 4
+    responde(mut j, 4, 0)
+    assert j.gente[VIUVA].crenca == 1
+}
+
+test "toda conversa com a mãe chega ao fim, com qualquer crença" {
+    for m in 0..16 {
+        let j = novo()
+        for i in 0..4 { j.gente[i].crenca = if (m >> i) & 1 == 1 { 1 } else { 0 } }
+        for op in 0..5 { responde_mae(mut j, op.to_i64()) }
+        assert j.cena == .Fim
+    }
+}

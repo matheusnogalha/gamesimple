@@ -1,0 +1,267 @@
+/// O estado da vila, as conversas e a ordem das cenas.
+namespace vila
+
+@derive(Copy, Eq)
+pub enum Cena { Titulo, Praca, Passagem, Casa, Fim }
+
+/// O que o jogador fez neste quadro. Os campos `t_` só valem no instante do toque.
+@derive(Copy)
+pub struct Entrada {
+    dx: f64
+    dy: f64
+    corre: bool
+    segura: bool
+    t_acao: bool
+    t_clique: bool
+    t_cima: bool
+    t_baixo: bool
+    // 0 nada, 1 a 4 chama uma versão
+    t_versao: i64
+    mx: f64
+    my: f64
+}
+
+/// `quem` é o rosto; vazio é a narração.
+pub struct Fala { quem: str, texto: str }
+
+/// Quem mora na vila: 0 ferreiro, 1 criança, 2 viúva, 3 guarda. As versões usam os mesmos números.
+@derive(Copy)
+pub struct Gente {
+    x: f64
+    y: f64
+    ax: f64
+    ay: f64
+    anda: f64
+    vira: bool
+    costas: bool
+    // quanto acredita na versão que guarda: 0 a 2
+    crenca: i64
+    ve: bool
+    modo: i64
+    t: f64
+}
+
+pub const FERREIRO: u64 = 0
+pub const CRIANCA: u64 = 1
+pub const VIUVA: u64 = 2
+pub const GUARDA: u64 = 3
+
+pub struct Jogo {
+    cena: Cena
+    t: f64
+    cena_t: f64
+    antes: u32
+    falas: Vec<Fala>
+    fala: u64
+    fala_t: f64
+    // depois da conversa vem a escolha de número `escolha`, se não for zero
+    opcoes: Vec<str>
+    escolha: i64
+    op: i64
+    travada: i64
+    x: f64
+    y: f64
+    anda: f64
+    vira: bool
+    costas: bool
+    folego: f64
+    correndo: bool
+    cansada: bool
+    tonta: f64
+    cam_x: f64
+    cam_y: f64
+    gente: [Gente; 4]
+    campo: [Vec<i32>; 4]
+    campo_alvo: [i64; 4]
+    campo_t: f64
+    // versões que ganharam corpo
+    chamada: i64
+    chamada_t: f64
+    carga: [f64; 4]
+    // a vila
+    relogio: f64
+    noite: f64
+    martelo: bool
+    furtos: i64
+    chave: bool
+    jantou: bool
+    gato: i64
+    corda: i64
+    corda_t: f64
+    portao: bool
+    como: i64
+    tranca: f64
+    alerta: f64
+    // 0 não há, 1 espera a noite, 2 voa, 3 chegou, 4 acabou sem chegar
+    boato: i64
+    boato_x: f64
+    boato_y: f64
+    boato_t: f64
+    segredo: bool
+    // aviso curto e nome da versão de agora
+    aviso: str
+    aviso_t: f64
+    quem_sou: i64
+    quem_t: f64
+    ensinou: bool
+    escuro: f64
+    tremor: f64
+    clarao: f64
+    vozes: i64
+    sons: Vec<str>
+}
+
+fn alguem(x: f64, y: f64, crenca: i64) -> Gente {
+    Gente { x: x, y: y, ax: x, ay: y, anda: 0.0, vira: false, costas: false, crenca: crenca, ve: false, modo: 0, t: 0.0 }
+}
+
+pub fn novo() -> Jogo {
+    Jogo {
+        cena: .Titulo, t: 0.0, cena_t: 0.0, antes: 0,
+        falas: [], fala: 0, fala_t: 0.0, opcoes: [], escolha: 0, op: 0, travada: -1,
+        x: 920.0, y: 900.0, anda: 0.0, vira: false, costas: true, folego: 1.0, correndo: false, cansada: false, tonta: 0.0, cam_x: 360.0, cam_y: 522.0,
+        gente: [alguem(FORJA_X, FORJA_Y, 1), alguem(1118.0, 676.0, 1), alguem(PORTA_X, PORTA_Y, 1), alguem(POSTO_X, POSTO_Y, 1)],
+        campo: [[], [], [], []], campo_alvo: [-1; 4], campo_t: 0.0,
+        chamada: -1, chamada_t: 0.0, carga: [0.0; 4],
+        relogio: 0.0, noite: 0.0, martelo: false, furtos: 0, chave: false, jantou: false, gato: 0, corda: 0, corda_t: 0.0,
+        portao: false, como: 0, tranca: 0.0, alerta: 0.0,
+        boato: 0, boato_x: 0.0, boato_y: 0.0, boato_t: 0.0, segredo: false,
+        aviso: "", aviso_t: 0.0, quem_sou: 0, quem_t: 0.0, ensinou: false, escuro: 1.0, tremor: 0.0, clarao: 0.0, vozes: 0,
+        sons: [],
+    }
+}
+
+pub fn diz(mut j: Jogo, quem: str, texto: str) {
+    if j.falas.len() == 0 {
+        j.fala = 0
+        j.fala_t = 0.0
+    }
+    j.falas.push(Fala { quem: quem.clone(), texto: texto.clone() })
+}
+
+pub fn pergunta(mut j: Jogo, numero: i64, move opcoes: Vec<str>) {
+    j.escolha = numero
+    j.opcoes = opcoes
+    j.op = 0
+    j.travada = -1
+}
+
+pub fn avisa(mut j: Jogo, s: str) {
+    j.aviso = s.clone()
+    j.aviso_t = 4.0
+}
+
+pub fn conversando(j: Jogo) -> bool { j.falas.len() > 0 || j.escolha > 0 }
+
+pub fn muda(mut j: Jogo, c: Cena) {
+    j.cena = c
+    j.cena_t = 0.0
+}
+
+/// Soma à crença de alguém e avisa na tela.
+pub fn acredita(mut j: Jogo, i: u64, d: i64) {
+    let antes = j.gente[i].crenca
+    let agora = std.num.clamp(antes + d, 0, 2)
+    j.gente[i].crenca = agora
+    if agora > antes {
+        j.sons.push("cresce")
+        if agora == 2 {
+            j.carga[i] = 1.0
+            avisa(mut j, "${versao(i.to_i64())} ganhou corpo. Aperte ${i + 1} para chamá-la.")
+        }
+    }
+    if agora < antes {
+        j.sons.push("some")
+        if j.chamada == i.to_i64() { j.chamada = -1 }
+        if agora == 0 { avisa(mut j, "${versao(i.to_i64())} se apagou.") }
+    }
+}
+
+pub fn passo(mut j: Jogo, e: Entrada, dt: f64) {
+    j.t += dt
+    j.cena_t += dt
+    j.tremor = std.f64.max(0.0, j.tremor - dt)
+    j.clarao = std.f64.max(0.0, j.clarao - dt)
+    j.aviso_t = std.f64.max(0.0, j.aviso_t - dt)
+    j.escuro = std.f64.max(0.0, j.escuro - dt)
+    if j.falas.len() > 0 {
+        passo_fala(mut j, e, dt)
+        return
+    }
+    if j.escolha > 0 {
+        passo_escolha(mut j, e)
+        return
+    }
+    match j.cena {
+        .Titulo => {
+            if e.t_acao || e.t_clique {
+                j.sons.push("comeca")
+                muda(mut j, .Praca)
+                j.escuro = 1.0
+                abertura(mut j)
+            }
+        }
+        .Praca => passo_praca(mut j, e, dt),
+        .Passagem => {
+            if j.cena_t > 1.2 {
+                muda(mut j, .Casa)
+                j.escuro = 1.0
+                chega_casa(mut j)
+            }
+        }
+        .Casa => passo_casa(mut j, e, dt),
+        .Fim => {
+            if j.cena_t > 3.0 && (e.t_acao || e.t_clique) { j = novo() }
+        }
+    }
+}
+
+pub fn passo_fala(mut j: Jogo, e: Entrada, dt: f64) {
+    j.fala_t += dt
+    if !(e.t_acao || e.t_clique) || j.fala_t < 0.12 { return }
+    // O primeiro toque completa a frase; o segundo passa adiante.
+    if j.fala_t < 90.0 && (j.fala_t * 46.0).to_i64() < j.falas[j.fala].texto.len().to_i64() {
+        j.fala_t = 90.0
+        return
+    }
+    j.fala += 1
+    j.fala_t = 0.0
+    j.sons.push("vira")
+    if j.fala < j.falas.len() { return }
+    j.falas.clear()
+    j.fala = 0
+}
+
+pub const OP_X: f64 = 300.0
+pub const OP_L: f64 = 520.0
+pub const OP_A: f64 = 42.0
+
+pub fn op_y(j: Jogo, i: i64) -> f64 { 330.0 - j.opcoes.len().to_f64() * 25.0 + i.to_f64() * 50.0 }
+
+pub fn passo_escolha(mut j: Jogo, e: Entrada) {
+    let total = j.opcoes.len().to_i64()
+    if e.t_baixo { j.op = (j.op + 1) % total }
+    if e.t_cima { j.op = (j.op + total - 1) % total }
+    if e.t_baixo || e.t_cima { j.sons.push("vira") }
+    let certo = e.t_acao
+    if e.t_clique {
+        for i in 0..total {
+            let y = op_y(j, i)
+            if e.mx > OP_X && e.mx < OP_X + OP_L && e.my > y && e.my < y + OP_A {
+                j.op = i
+                certo = true
+            }
+        }
+    }
+    if !certo { return }
+    if j.op == j.travada {
+        j.sons.push("nao")
+        return
+    }
+    let numero = j.escolha
+    let op = j.op
+    j.escolha = 0
+    j.opcoes = []
+    j.sons.push("escolhe")
+    responde(mut j, numero, op)
+}

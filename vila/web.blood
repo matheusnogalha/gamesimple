@@ -1,0 +1,46 @@
+/// A ponte com o navegador: cria o jogo, avança um quadro e devolve o desenho.
+namespace vila
+
+@export("vila_novo")
+pub fn vila_novo() -> u64 { std.hot.box_new(novo()) }
+
+/// Teclas: 1 cima, 2 baixo, 4 esquerda, 8 direita, 16 correr, 32 ação, 64 clique, 128 a 1024 as versões 1 a 4.
+/// O ponteiro vem em décimos de pixel. Devolve quantos bytes escreveu em `out`.
+@export("vila_quadro")
+pub fn vila_quadro(jogo: u64, ms: i32, teclas: u32, mx: i32, my: i32, mut out: [u8]) -> u32 {
+    let r = std.hot.try_with_box_mut<Jogo, u32>(jogo) { mut j =>
+        let dt = std.f64.clamp(ms.to_f64() / 1000.0, 0.0, 0.034)
+        let e = entrada(j.antes, teclas, mx, my)
+        j.antes = teclas
+        passo(mut j, e, dt)
+        let t = Tela { b: std.bytes.Bytes.with_capacity(8192) }
+        desenha(mut j, mut t)
+        let v = t.b.view_of()
+        if v.len() > out.len() { return 0 }
+        for i in 0..v.len() { out[i] = v[i] }
+        v.len().to_u32()
+    }
+    r ?? 0
+}
+
+pub fn entrada(antes: u32, teclas: u32, mx: i32, my: i32) -> Entrada {
+    let toque = teclas & ~antes
+    let v: i64 = if toque & 128 != 0 { 1 } else if toque & 256 != 0 { 2 } else if toque & 512 != 0 { 3 } else if toque & 1024 != 0 { 4 } else { 0 }
+    Entrada {
+        dx: eixo(teclas, 8) - eixo(teclas, 4),
+        dy: eixo(teclas, 2) - eixo(teclas, 1),
+        corre: teclas & 16 != 0,
+        segura: teclas & 32 != 0,
+        t_acao: toque & 32 != 0,
+        t_clique: toque & 64 != 0,
+        t_cima: toque & 1 != 0,
+        t_baixo: toque & 2 != 0,
+        t_versao: v,
+        mx: mx.to_f64() / 10.0,
+        my: my.to_f64() / 10.0,
+    }
+}
+
+pub fn eixo(teclas: u32, bit: u32) -> f64 { if teclas & bit != 0 { 1.0 } else { 0.0 } }
+
+pub fn root() -> u32 { 1 }

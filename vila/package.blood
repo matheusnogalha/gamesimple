@@ -1,0 +1,6 @@
+Package {
+    name: "vila"
+    version: "0.1.0"
+    entry: "vila.root"
+    ffi: Ffi { symbols: ["vila_*"] }
+}

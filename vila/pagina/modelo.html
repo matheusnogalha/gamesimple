@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nos olhos dos outros: a primeira vila</title>
+<meta name="claude:search" content="Primeira vila jogável de Nos olhos dos outros. Uma moça volta depois de sete anos e o poder dela depende de quem está olhando: ladra para o ferreiro, heroína para o menino, filha para a viúva, ninguém para o guarda. Ação em tempo real, vista isométrica, três caminhos até o portão. Feito em Blood e compilado para WebAssembly.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:#2a1530;color:#fff1e2;font:500 17px/1.5 "Alegreya Sans","Segoe UI",sans-serif}
+main{max-width:1340px;margin:0 auto;padding:14px 14px 40px}
+#palco{position:relative}
+canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:6px;background:#1a0f24;touch-action:none}
+#palco:fullscreen{display:grid;place-items:center;background:#1a0f24}
+#palco:fullscreen canvas{width:min(100vw,177.78vh);border-radius:0}
+#pausa{position:absolute;inset:0;width:100%;border:0;border-radius:6px;background:#1a0f24cc;color:#fff1e2;font:700 32px Alegreya,Georgia,serif;cursor:pointer}
+[hidden]{display:none!important}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 20px}
+nav button{min-height:44px;padding:0 18px;border:0;border-radius:6px;background:#5b3b62;color:#fff1e2;font:700 16px "Alegreya Sans",sans-serif;cursor:pointer}
+nav button:hover{background:#734b7b}
+button:focus-visible,canvas:focus-visible{outline:3px solid #ffd98a;outline-offset:3px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px 32px;margin:0}
+dt{font:700 21px Alegreya,Georgia,serif;color:#ffd98a}dd{margin:0}
+#dedos{display:none;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;user-select:none;-webkit-user-select:none}
+#dedos button{border:0;border-radius:50%;background:#5b3b62;color:#fff1e2;font:700 18px "Alegreya Sans",sans-serif;touch-action:none;width:58px;height:58px}
+#dedos button:active{background:#ffd98a;color:#2a1530}
+#manche{position:relative;width:128px;height:128px;border-radius:50%;background:#5b3b62;touch-action:none;flex:none}
+#bola{position:absolute;left:38px;top:38px;width:52px;height:52px;border-radius:50%;background:#ffd98a}
+#acoes{display:grid;grid-template-columns:repeat(4,44px);gap:8px;justify-items:center;align-items:center}
+#acoes button{width:44px;height:44px}#acoes .g{grid-column:span 2;width:84px;height:72px;border-radius:36px}
+#gira{display:none;margin:12px 0 0;color:#ffd98a}
+@media(pointer:coarse){#dedos{display:flex}}
+@media(pointer:coarse) and (orientation:portrait){#gira{display:block}}
+/* celular deitado: o jogo enche a altura e os controles ficam por cima dos cantos */
+@media(pointer:coarse) and (orientation:landscape) and (max-height:560px){
+main{padding:0}#palco{display:grid;place-items:center;background:#1a0f24}canvas{width:min(100vw,177.78vh);width:min(100vw,177.78dvh);border-radius:0}
+#dedos{position:absolute;left:0;right:0;top:calc(100vh - 152px);top:calc(100dvh - 152px);margin:0;padding:0 14px;pointer-events:none}
+#dedos>*{pointer-events:auto;opacity:.72}nav,dl{padding:0 14px}}
+</style>
+</head>
+<body>
+<main>
+  <div id="palco">
+    <canvas id="jogo" width="1680" height="945" tabindex="0" aria-label="Nos olhos dos outros, área do jogo"></canvas>
+    <button id="pausa" hidden>Pausado. Clique para voltar</button>
+  </div>
+  <p id="gira">Vire o celular de lado para ver o jogo maior.</p>
+  <div id="dedos"><div id="manche" aria-label="Andar"><div id="bola"></div></div><div id="acoes"><button data-b="128">1</button><button data-b="256">2</button><button data-b="512">3</button><button data-b="1024">4</button><button class="g" data-b="16">Correr</button><button class="g" data-b="32">Agir</button></div></div>
+  <nav><button id="cheia">Tela cheia</button><button id="som" aria-pressed="true">Som ligado</button></nav>
+  <dl>
+    <div><dt>Andar</dt><dd>WASD ou setas. Segure Shift para correr.</dd></div>
+    <div><dt>Agir</dt><dd>E, Espaço ou Enter. No portão, segure.</dd></div>
+    <div><dt>Os olhares</dt><dd>O fio de luz mostra quem está vendo você. O poder só vale enquanto ele existir.</dd></div>
+    <div><dt>As versões</dt><dd>Quando alguém acredita muito, a versão ganha corpo. As teclas 1 a 4 chamam por alguns segundos.</dd></div>
+  </dl>
+</main>
+<script>
+{
+const WASM = '%%WASM%%', ARTE = %%ARTE%%;
+const tela = document.getElementById('jogo'), g = tela.getContext('2d'), E = 1.5, N = 1.5, L = 1120, A = 630;
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const img = {}, FIGS = ARTE.figs, TROCAS = ARTE.trocas;
+const abre = (n, f) => { const i = img[n] = new Image(); i.src = f; return i.decode(); };
+const carrega = () => Promise.all([...['praca', 'casa', 'portao', 'figuras'].map(n => abre(n, n + '.webp')), ...Object.keys(ARTE.camadas).map(n => abre('c_' + n, `c_${n}.webp`)), ...Object.entries(TROCAS).map(([n, f]) => abre('t_' + n, f).catch(() => { delete img['t_' + n]; console.warn('Imagem trocada não abriu: ' + f); }))]);
+const fonte = t => t >= 30 ? `700 ${t * E}px Alegreya,Georgia,serif` : `${t >= 22 ? 500 : 700} ${t * E}px "Alegreya Sans","Segoe UI",sans-serif`;
+const lados = { l: 'left', c: 'center', r: 'right' }, cores = ['#b9a3ff', '#ffd06a', '#ff9db0', '#a9c8e8'];
+const sorteio = (a, b) => a + Math.random() * (b - a);
+// Pontos de luz de cada cena: x, y, raio, cor, força de dia
+const LUZES = { praca: [[128, 392, 330, '#ff8a3a', .5], [470, 200, 190, '#ffc46a', .25], [305, 20, 70, '#ffc46a', .1], [312, 190, 60, '#ffc46a', .1], [1990, 545, 150, '#ffd08a', .25], [1890, 140, 60, '#ffc46a', .1]], casa: [[1800, 300, 220, '#ffc46a', .5], [430, 640, 150, '#ffb45a', .12]] };
+const folhas = Array.from({ length: 34 }, () => [sorteio(0, 2048), sorteio(0, 1152), sorteio(14, 34), sorteio(0, 6.28), sorteio(2.5, 5)]);
+
+let cam = [0, 0], cena = 'praca', noite = 0, fuga = 0;
+/** Desenha uma figura da folha, ou a imagem solta que entrou no lugar dela. Os pés ficam em (x, y). */
+function peca(nome, x, y, esc, vira) {
+  const q = FIGS[nome]; if (!q) return;
+  const w = q[2] / N * esc, h = q[3] / N * esc, m = q[4] / N * esc, t = img['t_' + nome];
+  g.save(); g.translate(x * E, y * E); if (vira) g.scale(-1, 1);
+  if (t) { const lw = h * t.naturalWidth / t.naturalHeight; g.drawImage(t, -lw * m / w * E, -h * E, lw * E, h * E); } else g.drawImage(img.figuras, q[0], q[1], q[2], q[3], -m * E, -h * E, w * E, h * E);
+  g.restore();
+}
+function brilho(x, y, r, cor, f) { const c = g.createRadialGradient(x * E, y * E, 0, x * E, y * E, r * E); const h = Math.round(Math.min(1, f) * 255).toString(16).padStart(2, '0'); c.addColorStop(0, cor + h); c.addColorStop(1, cor + '00'); g.fillStyle = c; g.fillRect((x - r) * E, (y - r) * E, r * 2 * E, r * 2 * E); }
+function medalha(a, agora) {
+  const x = +a[2], y = +a[3], r = +a[4], cor = cores[a[5]], f = +a[7], q = FIGS[a[1]], t = img['t_' + a[1]];
+  g.save(); if (f === 2) { g.shadowColor = cor; g.shadowBlur = 26; }
+  g.fillStyle = f === 2 ? '#6b4672' : '#3d2745'; g.beginPath(); g.arc(x * E, y * E, r * E, 0, 7); g.fill(); g.shadowBlur = 0; g.save(); g.clip();
+  g.globalAlpha = f === 2 ? 1 : f === 1 ? .75 : .42; const h = r * 2.35, w = h * q[2] / q[3];
+  if (t) g.drawImage(t, (x - w / 2) * E, (y - r * .95) * E, w * E, h * E); else g.drawImage(img.figuras, q[0], q[1], q[2], q[3], (x - w / 2) * E, (y - r * .95) * E, w * E, h * E);
+  g.restore(); g.lineWidth = 3 * E; g.strokeStyle = f === 2 ? cor : '#1a0f2499'; g.beginPath(); g.arc(x * E, y * E, r * E, 0, 7); g.stroke();
+  if (+a[6]) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3 * E; g.beginPath(); g.arc(x * E, y * E, (r + 5) * E, -1.57, -1.57 + a[6] / 100 * 6.283); g.stroke(); }
+  g.restore();
+}
+function pinta(linhas, agora) {
+  let sx = 0, sy = 0; const k = linhas.find(l => l[0] === 'K' && l[1] === ' ');
+  if (k && !calmo) { const f = +k.slice(2); sx = sorteio(-f, f) * E; sy = sorteio(-f, f) * E; }
+  g.setTransform(1, 0, 0, 1, sx, sy); g.textBaseline = 'top'; g.imageSmoothingQuality = 'high';
+  for (const l of linhas) {
+    const a = l.split(' ');
+    switch (a[0]) {
+      case 'V': {
+        cena = a[1]; cam = [a[2] / 10, a[3] / 10]; noite = a[4] / 100; fuga = +a[6];
+        g.drawImage(img[cena], cam[0], cam[1], L, A, 0, 0, L * E, A * E);
+        if (a[5] === '1' && cena === 'praca') g.drawImage(img.portao, (ARTE.portao[0] - cam[0]) * E, (ARTE.portao[1] - cam[1]) * E, img.portao.width * E, img.portao.height * E);
+        break;
+      }
+      case 'Z': g.fillStyle = '#1a0a2260'; g.beginPath(); g.ellipse(a[1] / 10 * E, a[2] / 10 * E, a[3] * E, a[3] * .42 * E, 0, 0, 7); g.fill(); break;
+      case 'S': g.globalAlpha = a[6] / 100; if (a[1][0] === 'v' && a[1].length === 2) { g.shadowColor = cores[a[1][1]]; g.shadowBlur = 22; } peca(a[1], a[2] / 10, a[3] / 10, a[4] / 100, a[5] === '1'); g.shadowBlur = 0; g.globalAlpha = 1; break;
+      case 'O': { const c = ARTE.camadas[a[1]], i = img['c_' + a[1]]; if (c) g.drawImage(i, (c[0] - cam[0]) * E, (c[1] - cam[1]) * E, i.width * E, i.height * E); break; }
+      case 'F': {
+        const [x1, y1, x2, y2] = a.slice(1, 5).map(v => v / 10 * E), cor = cores[a[5]], f = +a[6], my = Math.min(y1, y2) - 26 * E;
+        g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = cor; g.lineCap = 'round';
+        const traco = () => { g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo((x1 + x2) / 2, my, x2, y2); g.stroke(); };
+        g.globalAlpha = .1 * f; g.lineWidth = 9 * E; traco(); g.globalAlpha = .28 * f; g.lineWidth = 1.6 * E; traco();
+        g.globalAlpha = Math.min(1, .5 * f); g.lineWidth = 3 * E; g.setLineDash([5 * E, 46 * E]); g.lineDashOffset = calmo ? 0 : -agora / 14; traco(); g.restore(); break;
+      }
+      case 'L': {
+        const f = a[1] / 100;
+        if (f && cena === 'praca') { g.globalCompositeOperation = 'multiply'; g.globalAlpha = f; g.fillStyle = '#6a62a8'; g.fillRect(-40, -40, L * E + 80, A * E + 80); g.globalAlpha = 1; }
+        g.globalCompositeOperation = 'lighter';
+        for (const [x, y, r, c, dia] of LUZES[cena]) { const px = x - cam[0], py = y - cam[1]; if (px < -r || px > L + r || py < -r || py > A + r) continue; brilho(px, py, r * (1 + (calmo ? 0 : Math.sin(agora / 130 + x) * .015 + Math.sin(agora / 310) * .02)), c, dia * .55 + f * .34); }
+        g.globalCompositeOperation = 'source-over';
+        for (const p of folhas) { const t = calmo ? 0 : agora / 1000, x = (((p[0] - t * p[2] * 1.4) % 2048) + 2048) % 2048 - cam[0] + Math.sin(t + p[3]) * 14, y = (p[1] + t * p[2]) % 1152 - cam[1]; if (x < 0 || x > L || y < 0 || y > A) continue; g.save(); g.translate(x * E, y * E); g.rotate(t * 1.3 + p[3]); g.fillStyle = noite > .5 || cena === 'casa' ? '#8a2c38' : '#c5433a'; g.beginPath(); g.ellipse(0, 0, p[4] * E, p[4] * E * .45 * (1.2 + Math.sin(t * 2 + p[3])), 0, 0, 7); g.fill(); g.restore(); }
+        break;
+      }
+      case 'J': { g.save(); g.translate(a[1] * E, a[2] * E); g.rotate(-.6); g.fillStyle = '#7a4a30'; g.fillRect(-2 * E, -4 * E, 4 * E, 26 * E); g.fillStyle = '#c9c2d0'; g.fillRect(-10 * E, -10 * E, 20 * E, 10 * E); g.fillStyle = '#8d8599'; g.fillRect(-10 * E, -4 * E, 20 * E, 4 * E); g.restore(); break; }
+      case 'M': medalha(a, agora); break;
+      case 'B': { const q = FIGS[a[1]]; peca(a[1], +a[2] - q[2] / N / 2 * 1.2 + q[4] / N * 1.2, +a[3], 1.2, false); break; }
+      case 'Q': g.fillStyle = a[6]; g.beginPath(); g.roundRect(a[1] * E, a[2] * E, a[3] * E, a[4] * E, a[5] * E); g.fill(); break;
+      case 'C': g.fillStyle = a[4]; g.beginPath(); g.arc(a[1] * E, a[2] * E, a[3] * E, 0, 7); g.fill(); break;
+      case 'A': g.lineWidth = 5 * E; g.lineCap = 'round'; g.strokeStyle = '#1a0f24bb'; g.beginPath(); g.arc(a[1] * E, a[2] * E, a[3] * E, 0, 7); g.stroke(); g.strokeStyle = a[5]; g.beginPath(); g.arc(a[1] * E, a[2] * E, a[3] * E, -1.57, -1.57 + a[4] / 100 * 6.283); g.stroke(); break;
+      case 'H': g.globalCompositeOperation = 'lighter'; brilho(+a[1], +a[2], +a[3], a[4], .55); g.globalCompositeOperation = 'source-over'; break;
+      case 'T': g.font = fonte(+a[1]); g.textAlign = lados[a[2]]; g.fillStyle = a[3]; if (a[3] !== '#2a1530') { g.shadowColor = '#1a0f24'; g.shadowBlur = 9; g.shadowOffsetY = 2; } g.fillText(a.slice(6).join(' '), a[4] * E, a[5] * E); g.shadowBlur = g.shadowOffsetY = 0; g.shadowColor = 'transparent'; break;
+      case 'U': escreve(+a[1], +a[2], a[3], +a[4], +a[5], +a[6], a.slice(7)); break;
+      case 'D': g.globalAlpha = Math.min(1, a[1] / 100); g.fillStyle = a[2]; g.fillRect(-60, -60, L * E + 120, A * E + 120); g.globalAlpha = 1; break;
+      case 'E': toca(a[1]); break;
+    }
+  }
+}
+function escreve(letras, tam, cor, x, y, larg, palavras) {
+  g.font = fonte(tam); g.textAlign = 'left'; g.fillStyle = cor; let px = 0, py = y * E, s = 0; const vao = g.measureText(' ').width;
+  for (const p of palavras) { const w = g.measureText(p).width; if (px && px + w > larg * E) { px = 0; py += tam * E * 1.25; } if (s < letras) g.fillText(p.slice(0, letras - s), x * E + px, py); px += w + vao; s += p.length + 1; }
+}
+
+// ── sons e música, feitos na hora ──
+let audio, saida, mudo = false;
+%%NOTA%%
+const sons = {
+  comeca: () => [262, 392, 523].forEach((f, i) => nota(f, 2.6, 'sine', .07, i * .2)), vira: () => nota(700, .04, 'triangle', .03), nao: () => nota(150, .14, 'triangle', .1, 0, 120), escolhe: () => nota(523, .2, 'triangle', .07, 0, 660),
+  olhar: () => { nota(988, .5, 'sine', .05); nota(1319, .7, 'sine', .035, .06); }, solta: () => nota(660, .5, 'sine', .035, 0, 440), cresce: () => [523, 659, 880, 1175].forEach((f, i) => nota(f, 1.4, 'sine', .06, i * .1)), some: () => [587, 440, 294].forEach((f, i) => nota(f, 1, 'triangle', .06, i * .16)),
+  chama: () => { nota(110, 1.6, 'sine', .2, 0, 165); [440, 660, 880].forEach((f, i) => nota(f, 1.2, 'sine', .05, i * .05)); }, furto: () => { nota(300, .1, 'triangle', .09, 0, 520); ruido(.08, .1, 2500); }, grito: () => { nota(196, .5, 'sawtooth', .08, 0, 130, .02); nota(147, .6, 'sawtooth', .07, .08, 98, .02); }, alerta: () => { nota(740, .16, 'square', .05); nota(740, .3, 'square', .05, .2); },
+  baque: () => { ruido(.25, .4, 260); nota(80, .25, 'sine', .25, 0, 40); }, tranca: () => { ruido(.05, .25, 3200); nota(1400, .05, 'square', .02); }, abre: () => { ruido(1, .25, 700); nota(120, 1.2, 'sawtooth', .04, 0, 190, .2); nota(523, 1.4, 'sine', .07, .5); }, quebra: () => { ruido(1, .6, 900); nota(70, .7, 'square', .12, 0, 30); [900, 1330, 1710].forEach((f, i) => nota(f, 1.6, 'sine', .04, i * .05)); },
+  sino: () => { for (const q of [0, 1.7]) { nota(220, 4, 'sine', .2, q); nota(523, 3, 'sine', .07, q); nota(660, 2, 'sine', .05, q); } }, pega: () => { ruido(.2, .12, 4000); nota(880, .4, 'sine', .07); }, passagem: () => [220, 330, 440].forEach((f, i) => nota(f, 3, 'sine', .07, i * .3, f, .4)), puxa: () => { ruido(.18, .2, 900); nota(220, .16, 'triangle', .08, 0, 280); }, gato: () => nota(620, .5, 'triangle', .08, 0, 440, .08), chave: () => [1568, 2093, 2637].forEach((f, i) => nota(f, .5, 'sine', .04, i * .07)), bate: () => [0, .28, .56, 1.1].forEach(q => { nota(130, .12, 'sine', .3, q, 70); ruido(.05, .2, 700); }),
+};
+const toca = s => { if (audio && !mudo) sons[s]?.(); };
+// Um tema curto em ré menor. De noite ele fica mais ralo; na fuga ganha pulso.
+const acordes = [[147, 220, 262, 349], [117, 175, 233, 294], [131, 196, 262, 330], [110, 165, 220, 262]], tema = [3, -1, 2, 1, -1, 2, -1, -1, 3, -1, 1, 2, -1, 0, -1, -1]; let passo = 0, vez = 0;
+setInterval(() => {
+  if (!audio || mudo || pausado || audio.state !== 'running') return;
+  if (vez < audio.currentTime) vez = audio.currentTime + .05;
+  while (vez < audio.currentTime + .5) {
+    const q = vez - audio.currentTime, c = acordes[(passo >> 4) % 4], b = passo % 16, n = tema[(b + (passo >> 6) * 5) % 16], so = cena === 'casa';
+    if (b === 0) c.slice(0, so ? 2 : 3).forEach(f => nota(f, 6, 'triangle', .026, q, f, 1.6));
+    if (n >= 0 && (!so || b % 4 === 0)) { nota(c[n] * 2, 1.7, 'sine', .045, q, c[n] * 2, .01); nota(c[n] * 4, .8, 'sine', .012, q); }
+    if (fuga) { nota(c[0] / 2, .22, 'sawtooth', .05, q, c[0] / 2, .01); if (b % 2) nota(c[2], .1, 'triangle', .03, q); }
+    passo++; vez += fuga ? .19 : .36;
+  }
+}, 150);
+
+// ── entrada ──
+const mapa = { KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8, ShiftLeft: 16, ShiftRight: 16, KeyE: 32, Space: 32, Enter: 32, NumpadEnter: 32, KeyX: 32, Digit1: 128, Digit2: 256, Digit3: 512, Digit4: 1024, Numpad1: 128, Numpad2: 256, Numpad3: 512, Numpad4: 1024 };
+const teclas = new Set(), dedos = new Set(); let toques = 0, mx = 0, my = 0, pausado = false, rodou = false, manche = 0;
+const pausa = document.getElementById('pausa');
+const acorda = () => { if (!audio) { audio = new (window.AudioContext || webkitAudioContext)(); saida = audio.createDynamicsCompressor(); saida.connect(audio.destination); } audio.resume?.(); };
+const para = v => { pausado = v; pausa.hidden = !v; if (v) { teclas.clear(); dedos.clear(); manche = 0; } else tela.focus({ preventScroll: true }); };
+addEventListener('keydown', e => {
+  if (e.target.closest?.('button') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyP' && !e.repeat) { para(!pausado); return; }
+  const m = mapa[e.code]; if (!m) return;
+  e.preventDefault(); acorda(); teclas.add(e.code); if (!e.repeat) toques |= m;
+});
+addEventListener('keyup', e => teclas.delete(e.code));
+tela.addEventListener('pointerdown', e => { const r = tela.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width * L * 10; my = (e.clientY - r.top) / r.height * A * 10; acorda(); toques |= 64; });
+for (const b of document.querySelectorAll('#dedos button')) { const v = +b.dataset.b; b.onpointerdown = e => { e.preventDefault(); acorda(); dedos.add(v); toques |= v; }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => dedos.delete(v); }
+{ const m = document.getElementById('manche'), b = document.getElementById('bola'); let id = null;
+  const move = e => { const r = m.getBoundingClientRect(); let x = e.clientX - r.left - 64, y = e.clientY - r.top - 64; const d = Math.hypot(x, y); if (d > 44) { x *= 44 / d; y *= 44 / d; } b.style.transform = `translate(${x}px,${y}px)`; manche = d < 12 ? 0 : (y < -d * .38 ? 1 : 0) | (y > d * .38 ? 2 : 0) | (x < -d * .38 ? 4 : 0) | (x > d * .38 ? 8 : 0); };
+  m.onpointerdown = e => { e.preventDefault(); acorda(); id = e.pointerId; m.setPointerCapture(id); const a = manche; move(e); toques |= manche & ~a; }; m.onpointermove = e => { if (e.pointerId === id) move(e); };
+  m.onpointerup = m.onpointercancel = () => { id = null; manche = 0; b.style.transform = ''; }; }
+pausa.onclick = () => para(false);
+addEventListener('blur', () => { if (rodou) para(true); });
+document.getElementById('som').onclick = e => { mudo = !mudo; e.target.textContent = mudo ? 'Som desligado' : 'Som ligado'; e.target.setAttribute('aria-pressed', !mudo); e.target.blur(); };
+document.getElementById('cheia').onclick = e => { e.target.blur(); Promise.resolve(document.getElementById('palco').requestFullscreen?.()).catch(() => {}); tela.focus(); };
+
+// ── o jogo em Blood ──
+const CAP = 65536, le = new TextDecoder();
+function avisa(s) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1a0f24'; g.fillRect(0, 0, L * E, A * E); g.fillStyle = '#fff1e2'; g.font = fonte(22); g.textAlign = 'center'; g.fillText(s, L * E / 2, A * E / 2); }
+avisa('A vila está acordando...');
+(async () => {
+  const bytes = Uint8Array.from(atob(WASM), c => c.charCodeAt(0));
+  const [{ instance: { exports: b } }] = await Promise.all([WebAssembly.instantiate(bytes, {}), carrega(), document.fonts?.ready]);
+  b.__wasm_call_ctors?.();
+  const buf = b.blood_alloc(CAP, 16) >>> 0, jogo = b.vila_novo();
+  let antes = performance.now(), antesBits = 0;
+  const quadro = agora => {
+    const ms = Math.min(34, Math.max(0, Math.round(agora - antes)));
+    if (!pausado && ms > 0) {
+      antes = agora;
+      let bits = manche; for (const t of teclas) bits |= mapa[t]; for (const d of dedos) bits |= d;
+      // Um toque rápido entre dois quadros também conta.
+      const novos = toques & ~(antesBits & ~bits); bits |= novos; toques &= ~novos; antesBits = bits;
+      if (bits & 96) rodou = true;
+      try {
+        const n = b.vila_quadro(jogo, ms, bits, Math.round(mx), Math.round(my), buf, CAP) >>> 0;
+        pinta(le.decode(new Uint8Array(b.memory.buffer, buf, n)).split('\n'), agora);
+      } catch (erro) { console.error(erro); avisa('O jogo parou por um erro. Recarregue a página para recomeçar.'); return; }
+    } else if (pausado) antes = agora;
+    requestAnimationFrame(quadro);
+  };
+  requestAnimationFrame(quadro);
+})().catch(erro => { console.error(erro); avisa('O navegador não conseguiu abrir o jogo.'); });
+}
+</script>
+</body>
+</html>

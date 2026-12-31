@@ -1,0 +1,672 @@
+/// Andar, ser vista e tudo o que se move na praça.
+namespace vila
+
+pub const FORJA_X: f64 = 282.0
+pub const FORJA_Y: f64 = 516.0
+pub const BIGORNA_X: f64 = 206.0
+pub const BIGORNA_Y: f64 = 512.0
+pub const PORTA_X: f64 = 478.0
+pub const PORTA_Y: f64 = 232.0
+pub const POSTO_X: f64 = 1546.0
+pub const POSTO_Y: f64 = 528.0
+pub const RONDA_X: f64 = 690.0
+pub const RONDA_Y: f64 = 372.0
+pub const PORTAO_X: f64 = 1650.0
+pub const PORTAO_Y: f64 = 548.0
+pub const POCO_X: f64 = 953.0
+pub const POCO_Y: f64 = 640.0
+pub const ANDA: f64 = 128.0
+pub const CORRE: f64 = 226.0
+pub const LONGE: f64 = 430.0
+
+/// Distância no chão: a câmera inclinada achata a profundidade.
+pub fn dista(ax: f64, ay: f64, bx: f64, by: f64) -> f64 { std.f64.hypot(ax - bx, (ay - by) * 1.5) }
+
+pub fn cela(x: f64, y: f64) -> i64 {
+    let c = std.f64.floor(x / CELA).to_i64()
+    let l = std.f64.floor(y / CELA).to_i64()
+    if c < 0 || l < 0 || c >= COLS || l >= LINS { return -1 }
+    l * COLS + c
+}
+
+/// '.' livre, '#' não passa, '%' não passa e tapa a vista.
+pub fn chao(j: Jogo, i: i64) -> u8 {
+    if i < 0 { return 35 }
+    if j.cena == .Casa { CASA.byte(i.to_u64()) } else { PRACA.byte(i.to_u64()) }
+}
+
+pub fn livre(j: Jogo, x: f64, y: f64) -> bool {
+    chao(j, cela(x - 7.0, y)) == 46 && chao(j, cela(x + 7.0, y)) == 46 && chao(j, cela(x, y - 4.0)) == 46
+}
+
+/// A linha reta entre dois pontos está livre? Com `vista`, só o que é alto atrapalha.
+pub fn reta(j: Jogo, ax: f64, ay: f64, bx: f64, by: f64, vista: bool) -> bool {
+    let d = std.f64.hypot(ax - bx, ay - by)
+    let passos = std.f64.floor(d / 9.0).to_i64() + 1
+    for k in 1..passos {
+        let f = k.to_f64() / passos.to_f64()
+        let c = chao(j, cela(ax + (bx - ax) * f, ay + (by - ay) * f))
+        if c == 37 || (!vista && c != 46) { return false }
+    }
+    true
+}
+
+/// Quantas celas faltam até o alvo, a partir de cada cela da praça.
+pub fn inunda(j: Jogo, alvo: i64) -> Vec<i32> {
+    let d = Vec.filled<i32>((COLS * LINS).to_u64(), -1)
+    if alvo < 0 { return d }
+    let fila: Vec<i64> = [alvo]
+    d[alvo.to_u64()] = 0
+    let k: u64 = 0
+    while k < fila.len() {
+        let c = fila[k]
+        k += 1
+        let v = d[c.to_u64()] + 1
+        for lado in 0..4 {
+            let n = vizinha(c, lado.to_i64())
+            if n < 0 || d[n.to_u64()] >= 0 || chao(j, n) != 46 { continue }
+            d[n.to_u64()] = v
+            fila.push(n)
+        }
+    }
+    d
+}
+
+pub fn vizinha(c: i64, lado: i64) -> i64 {
+    match lado {
+        0 => if c % COLS == COLS - 1 { -1 } else { c + 1 },
+        1 => if c % COLS == 0 { -1 } else { c - 1 },
+        2 => if c + COLS >= COLS * LINS { -1 } else { c + COLS },
+        _ => c - COLS,
+    }
+}
+
+/// Leva alguém na direção do seu alvo. Devolve se já chegou.
+pub fn caminha(mut j: Jogo, i: u64, vel: f64, dt: f64) -> bool {
+    let g = j.gente[i]
+    let tx = g.ax
+    let ty = g.ay
+    if dista(g.x, g.y, tx, ty) < 6.0 {
+        j.gente[i].anda = 0.0
+        return true
+    }
+    if !reta(j, g.x, g.y, tx, ty, false) {
+        let alvo = cela(tx, ty)
+        if j.campo_alvo[i] != alvo && (j.campo_t <= 0.0 || j.campo_alvo[i] < 0) {
+            let novo_campo = inunda(j, alvo)
+            j.campo[i] = novo_campo
+            j.campo_alvo[i] = alvo
+        }
+        let aqui = cela(g.x, g.y)
+        let melhor = aqui
+        let valor = if aqui >= 0 && j.campo[i][aqui.to_u64()] >= 0 { j.campo[i][aqui.to_u64()] } else { 99999 }
+        for lado in 0..4 {
+            let n = vizinha(aqui, lado.to_i64())
+            if n < 0 { continue }
+            let v = j.campo[i][n.to_u64()]
+            if v >= 0 && v < valor {
+                valor = v
+                melhor = n
+            }
+        }
+        tx = (melhor % COLS).to_f64() * CELA + CELA / 2.0
+        ty = (melhor / COLS).to_f64() * CELA + CELA / 2.0
+    }
+    let dx = tx - g.x
+    let dy = ty - g.y
+    let d = std.f64.max(0.001, std.f64.hypot(dx, dy))
+    // Subir e descer a tela custa mais, porque é profundidade.
+    let v = vel * (1.0 - 0.32 * std.f64.abs(dy) / d)
+    let p = std.f64.min(d, v * dt)
+    j.gente[i].x += dx / d * p
+    j.gente[i].y += dy / d * p
+    j.gente[i].anda += p
+    if std.f64.abs(dx) > 2.0 { j.gente[i].vira = dx < 0.0 }
+    j.gente[i].costas = dy < -std.f64.abs(dx) * 0.25
+    false
+}
+
+pub fn encara(mut j: Jogo, i: u64) {
+    j.gente[i].anda = 0.0
+    j.gente[i].vira = j.x < j.gente[i].x
+    j.gente[i].costas = j.y < j.gente[i].y - 40.0
+}
+
+pub fn move_moca(mut j: Jogo, e: Entrada, dt: f64) {
+    let nx = e.dx
+    let ny = e.dy
+    let forca = std.f64.hypot(nx, ny)
+    let quer = e.corre && forca > 0.0 && !j.cansada && !(j.cena == .Praca && poder(j, 1))
+    j.correndo = quer
+    j.folego = if quer { j.folego - dt / 4.5 } else { j.folego + dt / 3.0 }
+    if j.folego <= 0.0 { j.cansada = true }
+    if j.folego >= 0.45 { j.cansada = false }
+    j.folego = std.f64.clamp(j.folego, 0.0, 1.0)
+    if forca <= 0.0 {
+        j.anda = 0.0
+        return
+    }
+    let v = (if quer { CORRE } else { ANDA }) * (if j.cena == .Casa { 1.25 } else { 1.0 })
+    let dx = nx / forca * v * dt
+    let dy = ny / forca * v * 0.68 * dt
+    let ox = j.x
+    let oy = j.y
+    if livre(j, j.x + dx, j.y) { j.x += dx }
+    if livre(j, j.x, j.y + dy) { j.y += dy }
+    j.anda += std.f64.hypot(j.x - ox, j.y - oy)
+    if nx != 0.0 { j.vira = nx < 0.0 }
+    if ny != 0.0 { j.costas = ny < 0.0 }
+}
+
+/// Quantas pessoas que guardam uma versão estão olhando agora.
+pub fn olhares(j: Jogo) -> i64 {
+    let n: i64 = 0
+    for i in 0..4 { if j.gente[i].ve && j.gente[i].crenca > 0 { n += 1 } }
+    n
+}
+
+/// Uma versão vale se alguém que acredita nela está olhando, ou se ela foi chamada.
+/// Com três olhares ao mesmo tempo, as versões brigam e nenhuma obedece.
+pub fn poder(j: Jogo, i: i64) -> bool {
+    if j.chamada == i && j.chamada_t > 0.0 { return true }
+    let k = i.to_u64()
+    j.gente[k].ve && j.gente[k].crenca > 0 && olhares(j) < 3
+}
+
+/// A soma das versões de agora: 1 ladra, 2 heroína, 4 filha, 8 ninguém; 16 é dividida.
+pub fn sou(j: Jogo) -> i64 {
+    if olhares(j) >= 3 && j.chamada < 0 { return 16 }
+    let s: i64 = 0
+    let peso: i64 = 1
+    for i in 0..4 {
+        if poder(j, i.to_i64()) { s += peso }
+        peso *= 2
+    }
+    s
+}
+
+pub fn ve_moca(j: Jogo, i: u64) -> bool {
+    let g = j.gente[i]
+    if g.modo == 9 { return false }
+    // O ferreiro de costas para a praça não vê nada; quem está em casa também não.
+    if i == FERREIRO && g.modo == 0 && g.costas { return false }
+    let alcance = if i == FERREIRO && g.modo == 1 { LONGE + 130.0 } else { LONGE }
+    dista(g.x, g.y, j.x, j.y) < alcance && reta(j, g.x, g.y, j.x, j.y, true)
+}
+
+pub fn passo_praca(mut j: Jogo, e: Entrada, dt: f64) {
+    if j.corda > 0 {
+        passo_corda(mut j, e, dt)
+        return
+    }
+    j.tonta = std.f64.max(0.0, j.tonta - dt)
+    j.campo_t = if j.campo_t <= 0.0 { 0.2 } else { j.campo_t - dt }
+    j.relogio += dt
+    if j.relogio > 170.0 && j.noite == 0.0 {
+        anoitece(mut j)
+        return
+    }
+    if j.noite > 0.0 { j.noite = std.f64.min(1.0, j.noite + dt / 5.0) }
+    if j.tonta <= 0.0 { move_moca(mut j, e, dt) }
+    for i in 0..4 { j.gente[i].ve = ve_moca(j, i) }
+
+    // As versões com corpo.
+    for i in 0..4 { if j.gente[i].crenca == 2 && j.gente[i].ve { j.carga[i] = std.f64.min(1.0, j.carga[i] + dt / 8.0) } }
+    if j.chamada >= 0 {
+        j.chamada_t -= dt
+        if j.chamada_t <= 0.0 { j.chamada = -1 }
+    }
+    if e.t_versao > 0 { chama(mut j, e.t_versao - 1) }
+
+    passo_ferreiro(mut j, dt)
+    passo_crianca(mut j, dt)
+    passo_guarda(mut j, dt)
+    encara(mut j, VIUVA)
+    j.gente[VIUVA].vira = false
+    passo_boato(mut j, dt)
+    ouve_segredo(mut j)
+    if conversando(j) { return }
+
+    let s = sou(j)
+    j.quem_t += dt
+    if s != j.quem_sou {
+        j.quem_sou = s
+        j.quem_t = 0.0
+        j.sons.push(if s == 0 { "solta" } else { "olhar" })
+        if s > 0 && !j.ensinou {
+            j.ensinou = true
+            avisa(mut j, "O fio de luz é um olhar. Enquanto ele durar, você é o que essa pessoa lembra.")
+            j.aviso_t = 7.0
+        }
+    }
+    age(mut j, e, dt)
+    camera(mut j, dt)
+}
+
+pub fn camera(mut j: Jogo, dt: f64) {
+    let ax = std.f64.clamp(j.x - VISTA_L / 2.0, 0.0, 2048.0 - VISTA_L)
+    let ay = std.f64.clamp(j.y - 50.0 - VISTA_A / 2.0, 0.0, 1152.0 - VISTA_A)
+    let f = std.f64.min(1.0, dt * 4.0)
+    j.cam_x += (ax - j.cam_x) * f
+    j.cam_y += (ay - j.cam_y) * f
+}
+
+pub fn chama(mut j: Jogo, i: i64) {
+    let k = i.to_u64()
+    if j.gente[k].crenca < 2 {
+        avisa(mut j, "${versao(i)} ainda não tem corpo. ${dono(i)} precisa acreditar mais.")
+        j.sons.push("nao")
+        return
+    }
+    if j.carga[k] < 0.99 {
+        avisa(mut j, "${versao(i)} está fraca. Deixe ${dono(i)} olhar para você.")
+        j.sons.push("nao")
+        return
+    }
+    j.carga[k] = 0.0
+    j.chamada = i
+    j.chamada_t = 4.5
+    j.sons.push("chama")
+    // Mostrar a ladra a quem acredita na heroína tem preço.
+    if i == 0 && j.gente[CRIANCA].ve && j.gente[CRIANCA].crenca > 0 { decepciona(mut j) }
+}
+
+pub fn decepciona(mut j: Jogo) {
+    acredita(mut j, CRIANCA, -2)
+    j.gente[CRIANCA].modo = 2
+    diz(mut j, "crianca", "Você... você é ladra mesmo. Igual ele falou.")
+    diz(mut j, "crianca", "Minha avó inventou tudo, então.")
+}
+
+// ── ferreiro: 0 trabalha, 1 persegue, 2 procura, 3 volta, 4 caído ──
+
+pub fn passo_ferreiro(mut j: Jogo, dt: f64) {
+    let g = j.gente[FERREIRO]
+    j.gente[FERREIRO].t += dt
+    match g.modo {
+        0 => {
+            let volta = g.t - std.f64.floor(g.t / 8.0) * 8.0
+            j.gente[FERREIRO].costas = volta < 4.6
+            j.gente[FERREIRO].vira = volta < 4.6
+            j.gente[FERREIRO].anda = 0.0
+            if j.martelo && volta >= 4.6 {
+                j.gente[FERREIRO].modo = 1
+                j.gente[FERREIRO].t = 0.0
+                j.sons.push("grito")
+                avisa(mut j, "O ferreiro viu a bigorna vazia. Corra!")
+            }
+        }
+        1 => {
+            // Perto da viúva, a filha é defendida.
+            if poder(j, 2) && j.gente[VIUVA].ve && dista(j.x, j.y, PORTA_X, PORTA_Y) < 190.0 {
+                defende(mut j)
+                return
+            }
+            // Ele ainda ouve os seus passos por um tempo depois de perder você de vista.
+            if g.ve { j.gente[FERREIRO].t = 0.0 }
+            if g.ve || g.t < 4.0 {
+                j.gente[FERREIRO].ax = j.x
+                j.gente[FERREIRO].ay = j.y
+            }
+            let chegou = caminha(mut j, FERREIRO, 158.0, dt)
+            if (chegou && !g.ve) || g.t > 9.0 {
+                j.gente[FERREIRO].modo = 2
+                j.gente[FERREIRO].t = 0.0
+            }
+            if dista(j.gente[FERREIRO].x, j.gente[FERREIRO].y, j.x, j.y) < 34.0 && g.ve { alcanca(mut j) }
+        }
+        2 => {
+            j.gente[FERREIRO].vira = std.f64.sin(g.t * 3.0) > 0.0
+            j.gente[FERREIRO].costas = false
+            if g.ve && g.t > 0.4 {
+                j.gente[FERREIRO].modo = 1
+                j.sons.push("grito")
+            } else if g.t > 3.5 {
+                j.gente[FERREIRO].modo = 3
+                j.gente[FERREIRO].ax = FORJA_X
+                j.gente[FERREIRO].ay = FORJA_Y
+            }
+        }
+        3 => {
+            if g.ve && j.martelo {
+                j.gente[FERREIRO].modo = 1
+                j.sons.push("grito")
+            } else if caminha(mut j, FERREIRO, 120.0, dt) {
+                j.gente[FERREIRO].modo = 0
+                j.gente[FERREIRO].t = 0.0
+            }
+        }
+        _ => {
+            if g.t > 2.2 { j.gente[FERREIRO].modo = 1 }
+        }
+    }
+}
+
+pub fn alcanca(mut j: Jogo) {
+    j.tremor = 0.4
+    if poder(j, 1) {
+        j.gente[FERREIRO].modo = 4
+        j.gente[FERREIRO].t = 0.0
+        j.sons.push("baque")
+        avisa(mut j, "A heroína não cai. É ele quem recua.")
+        return
+    }
+    j.martelo = false
+    j.tonta = 0.5
+    j.clarao = 0.3
+    j.gente[FERREIRO].modo = 3
+    j.gente[FERREIRO].ax = FORJA_X
+    j.gente[FERREIRO].ay = FORJA_Y
+    j.sons.push("baque")
+    diz(mut j, "ferreiro", "Me dá isso. Sete anos, Raposa, e as mãos continuam as mesmas.")
+}
+
+pub fn defende(mut j: Jogo) {
+    j.martelo = false
+    j.gente[FERREIRO].modo = 3
+    j.gente[FERREIRO].ax = FORJA_X
+    j.gente[FERREIRO].ay = FORJA_Y
+    if j.boato == 1 { j.boato = 3 }
+    diz(mut j, "viuva", "Nem mais um passo, Tomé! Deixe a minha menina em paz.")
+    diz(mut j, "ferreiro", "A sua menina levou o meu martelo, dona Alma.")
+    diz(mut j, "viuva", "Então ela devolve. Não é, Lina?")
+    diz(mut j, "", "Você devolve o martelo. A viúva sorri, mas demora um pouco mais do que antes.")
+    acredita(mut j, VIUVA, -1)
+}
+
+// ── criança: 0 junto do poço, 1 segue, 2 magoada junto da árvore ──
+
+pub fn passo_crianca(mut j: Jogo, dt: f64) {
+    let g = j.gente[CRIANCA]
+    match g.modo {
+        1 => {
+            let d = dista(g.x, g.y, j.x, j.y)
+            if d > 78.0 {
+                j.gente[CRIANCA].ax = j.x
+                j.gente[CRIANCA].ay = j.y
+                let _foi = caminha(mut j, CRIANCA, if d > 170.0 { 190.0 } else { 132.0 }, dt)
+            } else { encara(mut j, CRIANCA) }
+        }
+        2 => {
+            j.gente[CRIANCA].ax = 1500.0
+            j.gente[CRIANCA].ay = 690.0
+            if caminha(mut j, CRIANCA, 150.0, dt) { j.gente[CRIANCA].costas = true }
+        }
+        _ => encara(mut j, CRIANCA),
+    }
+}
+
+// ── guarda: 0 posto, 1 ronda indo, 2 ronda voltando, 5 desperto ──
+
+pub fn passo_guarda(mut j: Jogo, dt: f64) {
+    let g = j.gente[GUARDA]
+    j.gente[GUARDA].t += dt
+    if g.modo == 5 {
+        j.gente[GUARDA].ax = j.x
+        j.gente[GUARDA].ay = j.y
+        if dista(g.x, g.y, j.x, j.y) < 420.0 { let _foi = caminha(mut j, GUARDA, 104.0, dt) } else { encara(mut j, GUARDA) }
+        if dista(g.x, g.y, j.x, j.y) < 36.0 && !poder(j, 1) {
+            j.x = 860.0
+            j.y = 760.0
+            j.escuro = 0.8
+            j.tranca = 0.0
+            esquece(mut j)
+            diz(mut j, "guarda", "O portão fica fechado. Circulando.")
+            diz(mut j, "", "Ele leva você até o poço pelo braço. Quando chega de volta ao posto, já não lembra do seu rosto.")
+            return
+        }
+        if g.t > 15.0 { esquece(mut j) }
+        return
+    }
+    // Barulho perto dele é correr. Ao grito do ferreiro ele já se acostumou.
+    let d = dista(g.x, g.y, j.x, j.y)
+    let barulho: f64 = if d < 190.0 && j.correndo { 0.75 } else { 0.0 }
+    j.alerta = std.f64.clamp(j.alerta + (if barulho > 0.0 { barulho } else { -0.4 }) * dt, 0.0, 1.0)
+    if j.alerta >= 1.0 {
+        acorda_guarda(mut j)
+        return
+    }
+    if j.noite < 0.5 {
+        j.gente[GUARDA].anda = 0.0
+        j.gente[GUARDA].costas = false
+        j.gente[GUARDA].vira = true
+        return
+    }
+    if g.modo == 0 && g.t > 7.0 {
+        j.gente[GUARDA].modo = 1
+        j.gente[GUARDA].ax = RONDA_X
+        j.gente[GUARDA].ay = RONDA_Y
+    }
+    if g.modo == 1 && caminha(mut j, GUARDA, 74.0, dt) {
+        j.gente[GUARDA].modo = 2
+        j.gente[GUARDA].ax = POSTO_X
+        j.gente[GUARDA].ay = POSTO_Y
+    }
+    if g.modo == 2 && caminha(mut j, GUARDA, 74.0, dt) {
+        j.gente[GUARDA].modo = 0
+        j.gente[GUARDA].t = 0.0
+        j.gente[GUARDA].costas = false
+    }
+}
+
+pub fn acorda_guarda(mut j: Jogo) {
+    j.alerta = 0.0
+    j.gente[GUARDA].modo = 5
+    j.gente[GUARDA].t = 0.0
+    j.gente[GUARDA].crenca = 0
+    j.sons.push("alerta")
+    avisa(mut j, "O guarda notou você. Fique longe até ele esquecer.")
+}
+
+pub fn esquece(mut j: Jogo) {
+    j.gente[GUARDA].modo = 2
+    j.gente[GUARDA].t = 0.0
+    j.gente[GUARDA].crenca = 1
+    j.gente[GUARDA].ax = POSTO_X
+    j.gente[GUARDA].ay = POSTO_Y
+}
+
+// ── o boato ──
+
+pub fn anoitece(mut j: Jogo) {
+    j.noite = 0.01
+    j.sons.push("sino")
+    diz(mut j, "", "O sino toca. As janelas se acendem uma por uma, e a vila começa a falar baixo.")
+    if j.boato == 1 {
+        j.boato = 2
+        j.boato_x = j.gente[FERREIRO].x
+        j.boato_y = j.gente[FERREIRO].y - 60.0
+        j.boato_t = 0.0
+        diz(mut j, "", "Da forja sai um boato. Ele voa para a casa da viúva. Se você o alcançar antes, pode mudar o que ele diz.")
+    }
+}
+
+pub fn passo_boato(mut j: Jogo, dt: f64) {
+    if j.boato != 2 { return }
+    j.boato_t += dt
+    // Voa em curvas largas pela praça até a porta da viúva.
+    let p = std.f64.min(1.0, j.boato_t / 34.0)
+    let ax = if p < 0.5 { 420.0 + p * 2.0 * 760.0 } else { 1180.0 - (p - 0.5) * 2.0 * 700.0 }
+    let ay = if p < 0.5 { 560.0 + p * 2.0 * 260.0 } else { 820.0 - (p - 0.5) * 2.0 * 620.0 }
+    j.boato_x = ax + std.f64.sin(j.boato_t * 1.7) * 46.0
+    j.boato_y = ay + std.f64.cos(j.boato_t * 2.3) * 30.0
+    if dista(j.boato_x, j.boato_y, j.x, j.y) < 52.0 {
+        j.sons.push("pega")
+        j.boato = 4
+        diz(mut j, "", "O boato treme na sua mão. Está escrito: \"Ela voltou, e voltou roubando.\"")
+        pergunta(mut j, 3, ["Rasgar.", "Reescrever: \"Ela voltou para consertar.\"", "Soltar. É a verdade."])
+        return
+    }
+    if p >= 1.0 { boato_chega(mut j) }
+}
+
+pub fn boato_chega(mut j: Jogo) {
+    j.boato = 3
+    j.sons.push("some")
+    acredita(mut j, VIUVA, -1)
+    avisa(mut j, "O boato entrou na casa da viúva.")
+}
+
+// ── agir ──
+
+/// O que dá para fazer aqui: 0 nada, 1 furtar, 2 devolver, 3 criança, 4 viúva, 5 poço, 6 portão, 7 subir, 8 guarda, 9 ferreiro.
+pub fn perto(j: Jogo) -> i64 {
+    if j.portao && dista(j.x, j.y, PORTAO_X, PORTAO_Y) < 90.0 { return 7 }
+    if !j.portao && dista(j.x, j.y, PORTAO_X, PORTAO_Y) < 80.0 { return 6 }
+    if dista(j.x, j.y, PORTA_X, PORTA_Y) < 85.0 { return 4 }
+    if j.gato == 1 && dista(j.x, j.y, POCO_X, POCO_Y) < 168.0 { return 5 }
+    if j.gente[CRIANCA].modo != 1 && dista(j.x, j.y, j.gente[CRIANCA].x, j.gente[CRIANCA].y) < 70.0 { return 3 }
+    let calmo = j.gente[FERREIRO].modo == 0 || j.gente[FERREIRO].modo == 3
+    if calmo && dista(j.x, j.y, BIGORNA_X, BIGORNA_Y) < 62.0 && j.gente[FERREIRO].modo == 0 { return if j.martelo { 2 } else { 1 } }
+    if calmo && dista(j.x, j.y, j.gente[FERREIRO].x, j.gente[FERREIRO].y) < 74.0 { return if j.martelo { 2 } else { 9 } }
+    if j.gente[GUARDA].modo != 5 && dista(j.x, j.y, j.gente[GUARDA].x, j.gente[GUARDA].y) < 66.0 { return 8 }
+    0
+}
+
+pub fn age(mut j: Jogo, e: Entrada, dt: f64) {
+    let p = perto(j)
+    if p == 6 {
+        tenta_portao(mut j, e, dt)
+        return
+    }
+    j.tranca = std.f64.max(0.0, j.tranca - dt * 0.03)
+    if !e.t_acao { return }
+    match p {
+        1 => furta(mut j),
+        2 => devolve(mut j),
+        3 => fala_crianca(mut j),
+        4 => fala_viuva(mut j),
+        5 => {
+            j.corda = 1
+            j.corda_t = 0.0
+            j.vira = j.x > POCO_X
+        }
+        7 => sobe(mut j),
+        8 => fala_guarda(mut j),
+        9 => fala_ferreiro(mut j),
+        _ => {}
+    }
+}
+
+pub fn furta(mut j: Jogo) {
+    j.martelo = true
+    j.furtos += 1
+    j.sons.push("furto")
+    if j.boato == 0 || j.boato > 2 && j.noite == 0.0 { j.boato = 1 }
+    acredita(mut j, FERREIRO, 1)
+    if j.gente[CRIANCA].ve && j.gente[CRIANCA].crenca > 0 { decepciona(mut j) }
+    if !j.gente[FERREIRO].costas {
+        j.gente[FERREIRO].modo = 1
+        j.gente[FERREIRO].t = 0.0
+        j.sons.push("grito")
+        diz(mut j, "ferreiro", "Raposa! Larga esse martelo!")
+    } else { avisa(mut j, "Ele ainda não percebeu. Saia daí.") }
+}
+
+pub fn devolve(mut j: Jogo) {
+    j.martelo = false
+    j.boato = if j.boato == 1 { 0 } else { j.boato }
+    j.gente[FERREIRO].modo = 0
+    j.gente[FERREIRO].t = 5.0
+    diz(mut j, "ferreiro", "Devolvendo? Ninguém devolve nada nesta vila.")
+    diz(mut j, "ferreiro", "Então eu passei sete anos com raiva de outra pessoa.")
+    acredita(mut j, FERREIRO, -2)
+    if j.gente[CRIANCA].crenca == 0 && j.gente[CRIANCA].ve {
+        diz(mut j, "crianca", "Ela devolveu! Eu vi! Capitã é assim mesmo!")
+        acredita(mut j, CRIANCA, 1)
+        j.gente[CRIANCA].modo = 0
+    }
+}
+
+/// Segurar a ação no portão. A ladra abre a tranca, a heroína derruba, a chave só gira.
+pub fn tenta_portao(mut j: Jogo, e: Entrada, dt: f64) {
+    if !e.segura || j.tonta > 0.0 {
+        j.tranca = std.f64.max(0.0, j.tranca - dt * 0.03)
+        if e.t_acao { j.sons.push("tranca") }
+        return
+    }
+    let forte = poder(j, 1) && (j.gente[CRIANCA].crenca == 2 || poder(j, 0))
+    let tempo: f64 = if j.chave { 2.2 } else if forte { 1.4 } else if poder(j, 0) { 1.5 } else { 0.0 }
+    if tempo == 0.0 {
+        if e.t_acao {
+            j.sons.push("nao")
+            avisa(mut j, if poder(j, 1) { "Quase. O menino ainda não acredita o bastante." } else { "Trancado. Quem você é agora não sabe abrir portões." })
+        }
+        return
+    }
+    let antes = j.tranca
+    j.tranca += dt / tempo
+    j.anda = 0.0
+    // A fechadura velha range. Só a ladra sabe abrir em silêncio.
+    if j.chave && !poder(j, 0) && j.gente[GUARDA].modo != 5 && dista(j.gente[GUARDA].x, j.gente[GUARDA].y, j.x, j.y) < 330.0 {
+        j.alerta += dt * 1.1
+        if j.alerta >= 1.0 {
+            j.tranca = 0.0
+            acorda_guarda(mut j)
+            return
+        }
+    }
+    if std.f64.floor(antes * 5.0) != std.f64.floor(j.tranca * 5.0) { j.sons.push(if forte && !j.chave { "baque" } else { "tranca" }) }
+    if j.tranca < 1.0 { return }
+    j.portao = true
+    j.tranca = 0.0
+    if j.chave {
+        j.como = 2
+        j.sons.push("abre")
+        avisa(mut j, "A chave de sete anos ainda serve.")
+    } else if forte {
+        j.como = 1
+        j.tremor = 0.9
+        j.sons.push("quebra")
+        avisa(mut j, "O portão cede. A vila inteira ouviu.")
+        if poder(j, 0) { acredita(mut j, if j.gente[CRIANCA].crenca >= j.gente[FERREIRO].crenca { FERREIRO } else { CRIANCA }, -1) }
+        j.alerta = 0.0
+        j.gente[GUARDA].crenca = 0
+        diz(mut j, "guarda", "Eu... eu conheço você. Como é que eu nunca vi você?")
+        j.gente[GUARDA].modo = 2
+        j.gente[GUARDA].ax = POSTO_X
+        j.gente[GUARDA].ay = POSTO_Y
+    } else {
+        j.como = 0
+        j.sons.push("abre")
+        avisa(mut j, "A tranca cede. As mãos sabiam o caminho.")
+    }
+}
+
+pub fn sobe(mut j: Jogo) {
+    if j.boato == 1 || j.boato == 2 {
+        // O boato chega de qualquer jeito, mesmo sem você ver.
+        boato_chega(mut j)
+    }
+    j.martelo = false
+    j.chamada = -1
+    j.sons.push("passagem")
+    muda(mut j, .Passagem)
+}
+
+// ── a corda do poço: apertar quando a marca passa na faixa, quatro vezes ──
+
+pub fn marca(j: Jogo) -> f64 { 0.5 + 0.5 * std.f64.sin(j.corda_t * (2.4 + j.corda.to_f64() * 0.35)) }
+
+pub fn passo_corda(mut j: Jogo, e: Entrada, dt: f64) {
+    j.corda_t += dt
+    if e.dy > 0.0 && j.corda_t > 0.6 {
+        j.corda = 0
+        return
+    }
+    if !(e.t_acao || e.t_clique) || j.corda_t < 0.25 { return }
+    let m = marca(j)
+    if m > 0.36 && m < 0.64 {
+        j.corda += 1
+        j.sons.push("puxa")
+        if j.corda < 5 { return }
+        j.corda = 0
+        j.gato = 2
+        j.sons.push("gato")
+        gato_salvo(mut j)
+    } else {
+        j.corda = std.num.max(1, j.corda - 1)
+        j.tremor = 0.2
+        j.sons.push("nao")
+    }
+}
