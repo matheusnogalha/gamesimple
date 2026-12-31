@@ -3,12 +3,17 @@
 /// A página lê cada linha e pinta numa tela de 1120x630. O que é do mundo vem em décimos de pixel.
 ///   V cena camx camy noite portao fuga   o fundo: praca ou casa
 ///   Z x y raio                      sombra no chão
-///   S nome x y escala vira alfa     figura com os pés em (x, y); escala e alfa em centésimos
+///   G zoom x y                      aproxima a câmera de um ponto da tela; g volta ao normal
+///   S nome x y escala vira alfa respira   figura com os pés em (x, y); escala e alfa em centésimos
+///   W n                             caminhos já descobertos, para a página guardar
+///   X tipo x y                      solta partículas: faisca, po, luz, coracao, palha
 ///   O nome                          camada da praça que tapa o que está atrás
 ///   F x1 y1 x2 y2 versao forca      fio de luz do olhar
 ///   L noite                         escurece e acende as luzes
 ///   Daqui para baixo, em pixels da tela:
+///   R nome x y raio cor             rosto dela num círculo, com a expressão do momento
 ///   M nome x y raio versao cheio aceso   rosto em medalhão
+///   I nome x y altura               ícone desenhado em SVG, centrado
 ///   Q x y w h raio cor   C x y raio cor   A x y raio parte cor (arco)   H x y raio cor (brilho)
 ///   T tamanho alinha cor x y ...    U letras tamanho cor x y largura ...    D alfa cor    K forca    E som
 namespace vila
@@ -36,7 +41,7 @@ pub fn texto(mut t: Tela, tam: i64, alinha: str, cor: str, x: f64, y: f64, s: st
 
 pub fn figura(mut t: Tela, nome: str, x: f64, y: f64, escala: i64, vira: bool, alfa: i64) {
     let v: i64 = if vira { 1 } else { 0 }
-    linha(mut t, "S ${nome} ${n(x * 10.0)} ${n(y * 10.0)} ${escala} ${v} ${alfa}")
+    linha(mut t, "S ${nome} ${n(x * 10.0)} ${n(y * 10.0)} ${escala} ${v} ${alfa} 0")
 }
 
 pub fn cor_versao(i: i64) -> str {
@@ -69,19 +74,46 @@ pub fn desenha(mut j: Jogo, mut t: Tela) {
         .Fim => tela_fim(j, mut t),
     }
     if j.cena != .Titulo && (j.cena != .Fim || j.falas.len() > 0) { conversa(j, mut t) }
+    if j.caderno { tela_caderno(j, mut t) }
     if j.clarao > 0.0 { linha(mut t, "D ${n(j.clarao * 200.0)} #fff1e2") }
     if j.escuro > 0.0 { linha(mut t, "D ${n(j.escuro * 100.0)} #1a0f24") }
     if j.tremor > 0.0 { linha(mut t, "K ${n(std.f64.min(1.0, j.tremor * 2.0) * 7.0)}") }
-    for i in 0..j.sons.len() { linha(mut t, "E ${j.sons[i]}") }
+    for i in 0..j.sons.len() {
+        linha(mut t, "E ${j.sons[i]}")
+        if j.sons[i] == "fim" { linha(mut t, "W ${j.achados}") }
+    }
     j.sons.clear()
 }
 
 pub fn tela_titulo(j: Jogo, mut t: Tela) {
-    linha(mut t, "V praca ${n(5000.0 + std.f64.sin(j.t * 0.1) * 1500.0)} 0 0 0 0")
-    linha(mut t, "D 34 #1a0f24")
-    texto(mut t, 74, "c", CLARO, 560.0, 196.0, "Nos olhos dos outros")
-    texto(mut t, 24, "c", OURO, 560.0, 296.0, "A primeira vila")
-    if std.f64.sin(j.t * 3.0) > -0.5 { texto(mut t, 22, "c", CLARO, 560.0, 440.0, "Aperte E ou toque para começar") }
+    linha(mut t, "V capa ${n(280.0 + std.f64.sin(j.t * 0.12) * 260.0)} ${n(200.0 + std.f64.cos(j.t * 0.09) * 160.0)} 0 0 0")
+    linha(mut t, "L 0")
+    texto(mut t, 78, "c", CLARO, 560.0, 34.0, "Nos olhos dos outros")
+    texto(mut t, 25, "c", OURO, 560.0, 128.0, "A primeira vila")
+    caixa(mut t, 736.0, 400.0, 348.0, if j.tem_salvo { 204.0 } else { 146.0 }, 14, "#1a0f24b0")
+    let itens: i64 = if j.tem_salvo { 2 } else { 1 }
+    for k in 0..itens {
+        let s: str = if itens == 1 { "Começar" } else if k == 0 { "Continuar" } else { "Começar de novo" }
+        botao(mut t, 760.0, 420.0 + k.to_f64() * 56.0, 300.0, 46.0, s, j.op == k || itens == 1, false)
+    }
+    let q = quantos(j.achados)
+    if q > 0 { texto(mut t, 18, "c", CLARO, 910.0, if j.tem_salvo { 532.0 } else { 476.0 }, "Caminhos descobertos: ${q} de 10") }
+    texto(mut t, 16, "c", CLARO, 910.0, if j.tem_salvo { 566.0 } else { 510.0 }, "WASD anda,  E age,  C abre o caderno")
+}
+
+pub fn quantos(a: i64) -> i64 {
+    let q: i64 = 0
+    let b: i64 = 1
+    for _i in 0..10 {
+        if a & b != 0 { q += 1 }
+        b *= 2
+    }
+    q
+}
+
+pub fn botao(mut t: Tela, x: f64, y: f64, w: f64, h: f64, s: str, aceso: bool, fraco: bool) {
+    caixa(mut t, x, y, w, h, 8, if aceso { OURO } else { "#4a2c50" })
+    texto(mut t, 21, "c", if fraco { "#8f7690" } else if aceso { "#2a1530" } else { CLARO }, x + w / 2.0, y + h / 2.0 - 13.0, s)
 }
 
 /// Uma linha de desenho com a altura em que ela pisa, para ordenar por profundidade.
@@ -102,23 +134,78 @@ fn peca(mut v: Vec<Peca>, y: f64, move s: str) {
 
 fn figura_em(nome: str, x: f64, y: f64, escala: i64, vira: bool, alfa: i64) -> str {
     let v: i64 = if vira { 1 } else { 0 }
-    "S ${nome} ${n(x * 10.0)} ${n(y * 10.0)} ${escala} ${v} ${alfa}"
+    "S ${nome} ${n(x * 10.0)} ${n(y * 10.0)} ${escala} ${v} ${alfa} 0"
 }
 
-pub fn quadro(nome: str, anda: f64, costas: bool, corrida: bool) -> str {
-    let c: str = if costas { "_c" } else { "" }
-    if anda <= 0.0 { return "${nome}${c}0" }
-    let k = std.f64.floor(anda / 26.0).to_i64() % 4
-    let q: i64 = if corrida { k + 1 } else { match k {
-        0 => 1,
-        1 => 0,
-        2 => 3,
-        _ => 0,
-    } }
-    "${nome}${c}${q}"
+fn passada(anda: f64, tamanho: f64, quadros: i64) -> i64 { std.f64.floor(anda / tamanho).to_i64() % quadros }
+
+/// Qual quadro da folha mostra o que cada um está fazendo.
+pub fn quadro_moca(j: Jogo) -> str {
+    let c: str = if j.costas { "c" } else { "" }
+    if j.pose_t > 0.0 && j.pose >= 0 { return "moca_p${j.pose}" }
+    if j.corda > 0 { return if j.corda % 2 == 0 { "moca_p4" } else { "moca_p6" } }
+    if j.fole > 0 { return if passada(j.calor, 0.14, 2) == 0 { "moca_p6" } else { "moca_p7" } }
+    if j.puxa >= 0 { return if passada(j.anda, 24.0, 2) == 0 { "moca_p2" } else { "moca_p3" } }
+    if j.anda <= 0.0 && j.tonta > 0.0 { return "moca_medo" }
+    if j.anda <= 0.0 && j.cena == .Praca && (j.gente[FERREIRO].modo == 1 || j.gente[GUARDA].modo == 5) { return "moca_olha" }
+    if j.anda <= 0.0 { return if j.costas { "moca_c0" } else { "moca0" } }
+    if j.correndo { return "moca_r${c}${passada(j.anda, 25.0, 6)}" }
+    "moca_a${c}${passada(j.anda, 16.0, 6)}"
 }
 
-pub fn pulinho(anda: f64) -> f64 { if anda <= 0.0 { 0.0 } else { std.f64.abs(std.f64.sin(anda / 26.0 * 3.14159)) * 3.0 } }
+pub fn quadro_ferreiro(j: Jogo) -> str {
+    let g = j.gente[FERREIRO]
+    if j.fole > 0 { return martelando(j.fole_t / BATE - std.f64.floor(j.fole_t / BATE)) }
+    if g.anda > 0.0 {
+        if g.modo == 1 || g.costas { return "ferreiro${if g.costas { "_c" } else { "" }}${passada(g.anda, 30.0, 4) + 1}" }
+        return "ferreiro_a${passada(g.anda, 17.0, 6)}"
+    }
+    if g.modo == 4 { return "ferreiro_p3" }
+    if g.marca_t > 0.0 { return if g.marca_d > 0 { "ferreiro_p4" } else { "ferreiro_p5" } }
+    if g.modo == 0 && g.costas {
+        let volta = g.t - std.f64.floor(g.t / 8.0) * 8.0
+        if volta > 3.3 { return "ferreiro_p3" }
+        if j.martelo { return "ferreiro_c0" }
+        let q = (volta + 0.25) / 0.8
+        return martelando(q - std.f64.floor(q))
+    }
+    if g.costas { "ferreiro_c0" } else { "ferreiro0" }
+}
+
+/// `f` vai de uma batida (0) até a outra (1).
+fn martelando(f: f64) -> str { if f < 0.25 { "ferreiro_p2" } else if f < 0.75 { "ferreiro_p0" } else { "ferreiro_p1" } }
+
+pub fn quadro_crianca(j: Jogo) -> str {
+    let g = j.gente[CRIANCA]
+    if g.modo == 4 && g.t >= 6.0 { return if g.t < 7.0 { "crianca_p4" } else { "crianca_p5" } }
+    if g.anda > 0.0 { return if g.costas { "crianca_c${passada(g.anda, 22.0, 4) + 1}" } else { "crianca_r${passada(g.anda, 15.0, 6)}" } }
+    if g.modo == 5 { return if j.espia { "crianca_p2" } else { "crianca_p1" } }
+    if g.marca_t > 0.4 && g.marca_d > 0 { return "crianca_p0" }
+    if g.modo == 2 || g.crenca == 0 || (g.marca_t > 0.0 && g.marca_d < 0) { return "crianca_p3" }
+    if g.costas { "crianca_c0" } else { "crianca0" }
+}
+
+pub fn quadro_viuva(j: Jogo) -> str {
+    let g = j.gente[VIUVA]
+    if g.anda > 0.0 { return "viuva_a${passada(g.anda, 18.0, 4)}" }
+    if g.marca_t > 0.0 && g.modo == 0 { return "viuva_m" }
+    if g.modo == 2 { return "viuva_l" }
+    if j.chave && g.crenca == 2 { "viuva_chave" } else { "viuva0" }
+}
+
+pub fn quadro_guarda(j: Jogo) -> str {
+    let g = j.gente[GUARDA]
+    if g.modo == 7 && g.t >= 20.0 { return if g.t < 21.2 { "guarda_p2" } else { "guarda_p3" } }
+    if g.anda > 0.0 {
+        let k = passada(g.anda, 24.0, 4) + 1
+        return "guarda${if g.costas { "_c" } else { "" }}${k}"
+    }
+    if g.modo == 3 || g.modo == 6 { return "guarda_p4" }
+    if g.face == 1 { return if g.marca_t > 0.0 { "guarda_p0" } else { "guarda_p1" } }
+    if g.costas { "guarda_c0" } else { "guarda0" }
+}
+
+pub fn pulinho(anda: f64) -> f64 { if anda <= 0.0 { 0.0 } else { std.f64.abs(std.f64.sin(anda / 48.0 * 3.14159)) * 2.0 } }
 
 pub fn tela_mundo(j: Jogo, mut t: Tela) {
     let cx = j.cam_x
@@ -126,6 +213,8 @@ pub fn tela_mundo(j: Jogo, mut t: Tela) {
     let casa = j.cena == .Casa
     let porta: i64 = if j.portao { 1 } else { 0 }
     linha(mut t, "V ${if casa { "casa" } else { "praca" }} ${n(cx * 10.0)} ${n(cy * 10.0)} ${n(j.noite * 100.0)} ${porta} ${if j.gente[FERREIRO].modo == 1 || j.gente[GUARDA].modo == 5 { "1" } else { "0" }}")
+    let (fx, fy) = foco(j)
+    if j.zoom > 1.005 { linha(mut t, "G ${n(j.zoom * 100.0)} ${n(fx)} ${n(fy)}") }
     let pecas: Vec<Peca> = []
     let mx = j.x - cx
     let my = j.y - cy
@@ -135,12 +224,28 @@ pub fn tela_mundo(j: Jogo, mut t: Tela) {
         peca(mut pecas, 656.0, "O arvore")
         peca(mut pecas, 880.0, "O barraca")
         peca(mut pecas, 868.0, "O carroca")
+        peca(mut pecas, FOLE_Y - 6.0, figura_em("fole", FOLE_X - 40.0 - cx, FOLE_Y - 2.0 - cy, if j.fole > 0 && passada(j.calor, 0.14, 2) == 1 { 92 } else { 100 }, false, 100))
         for i in 0..4 {
             let g = j.gente[i]
             let k = i.to_i64()
             linha(mut t, "Z ${n((g.x - cx) * 10.0)} ${n((g.y - cy) * 10.0)} ${if i == CRIANCA { "17" } else { "25" }}")
-            let nome: str = if i == VIUVA { if j.chave && j.gente[VIUVA].crenca == 2 { "viuva_chave" } else { "viuva0" } } else { quadro(rosto(k), g.anda, g.costas, i == FERREIRO) }
-            peca(mut pecas, g.y, figura_em(nome, g.x - cx, g.y - cy - pulinho(g.anda), 100, if i == VIUVA { true } else { g.vira }, 100))
+            let nome = match k {
+                0 => quadro_ferreiro(j),
+                1 => quadro_crianca(j),
+                2 => quadro_viuva(j),
+                _ => quadro_guarda(j),
+            }
+            let salta = if i == CRIANCA && g.anda <= 0.0 && g.marca_t > 0.4 && g.marca_d > 0 { std.f64.abs(std.f64.sin(j.t * 8.0)) * 13.0 } else { 0.0 }
+            // Só o desenho antigo da viúva olha para a esquerda.
+            let vira = if i == VIUVA && (nome == "viuva0" || nome == "viuva_chave") { !g.vira } else { g.vira }
+            let respira: i64 = if g.anda <= 0.0 { 1 } else { 0 }
+            let v: i64 = if vira { 1 } else { 0 }
+            peca(mut pecas, g.y, "S ${nome} ${n((g.x - cx) * 10.0)} ${n((g.y - cy - pulinho(g.anda) - salta) * 10.0)} 100 ${v} 100 ${respira}")
+        }
+        for i in 0..2 {
+            linha(mut t, "Z ${n((j.vx[i] - cx) * 10.0)} ${n((j.vy[i] - cy) * 10.0)} 46")
+            let treme = if j.puxa == i.to_i64() && j.anda > 0.0 { std.f64.sin(j.t * 22.0) * 0.8 } else { 0.0 }
+            peca(mut pecas, j.vy[i] + 4.0, figura_em("varal${i}", j.vx[i] - cx, j.vy[i] - cy + treme, 100, false, 100))
         }
         if j.gato == 2 {
             let g = j.gente[CRIANCA]
@@ -165,12 +270,18 @@ pub fn tela_mundo(j: Jogo, mut t: Tela) {
         let vy = if casa && j.x > 1180.0 { std.f64.max(j.y, 760.0) - cy } else { my }
         let px = if forte { vx + lado * 34.0 } else { vx + lado * recuo }
         let py = vy - 14.0 - (lugar / 2).to_f64() * 18.0
-        let alfa: i64 = if forte { 96 } else if j.carga[i] > 0.99 { 46 } else { 24 }
+        // Perto de gente, a versão quase some, para não esconder ninguém.
+        let gente = false
+        if !casa { for q in 0..4 { if dista(j.gente[q].x, j.gente[q].y, px + cx, py + cy) < 84.0 { gente = true } } }
+        let alfa: i64 = if forte { 96 } else if gente { 10 } else if j.carga[i] > 0.99 { 46 } else { 24 }
         peca(mut pecas, py + cy, figura_em("v${k}", px, py + sobe, if forte { esc + 8 } else { esc - 22 }, lado > 0.0, alfa))
         lugar += 1
     }
     linha(mut t, "Z ${n(mx * 10.0)} ${n(my * 10.0)} ${if casa { "30" } else { "24" }}")
-    peca(mut pecas, j.y, figura_em(quadro("moca", j.anda, j.costas, j.correndo), mx, my - pulinho(j.anda), esc, j.vira, 100))
+    let eu = quadro_moca(j)
+    let ev: i64 = if j.vira { 1 } else { 0 }
+    let er: i64 = if j.anda <= 0.0 { 1 } else { 0 }
+    peca(mut pecas, j.y, "S ${eu} ${n(mx * 10.0)} ${n((my - pulinho(j.anda)) * 10.0)} ${esc} ${ev} 100 ${er}")
 
     // Os fios saem dos olhos de quem vê, por baixo das figuras.
     if !casa {
@@ -182,30 +293,81 @@ pub fn tela_mundo(j: Jogo, mut t: Tela) {
             linha(mut t, "F ${n((g.x - cx) * 10.0)} ${n((g.y - cy - alto) * 10.0)} ${n(mx * 10.0)} ${n((my - 70.0) * 10.0)} ${i} ${forca}")
         }
     }
+    if !casa && !j.trave { linha(mut t, "S trave ${n((1646.0 - cx) * 10.0)} ${n((462.0 + (if j.tranca > 0.0 && j.fechadura { -j.tranca * 12.0 } else { 0.0 }) - cy) * 10.0)} 130 0 100 0") }
+    if !casa && !j.fechadura { linha(mut t, "I cadeado ${n(1652.0 - cx)} ${n(398.0 - cy)} 30") }
     for i in 0..pecas.len() { linha(mut t, pecas[i].s) }
     if !casa { linha(mut t, "O frente") }
     linha(mut t, "L ${n(j.noite * 100.0)}")
+    if !casa && j.noite > 0.3 { linha(mut t, "H ${n(mx)} ${n(my - 44.0)} ${n(150.0 * j.noite)} #4d3a52") }
     if casa && conversando(j) && j.vozes >= 4 { linha(mut t, "H ${n(1565.0 - cx)} ${n(380.0 - cy)} 170 #ffc46a") }
 
     if j.martelo && !casa { linha(mut t, "J ${n(mx + (if j.vira { -24.0 } else { 24.0 }))} ${n(my - 46.0)}") }
-    if !j.martelo && !casa { linha(mut t, "J ${n(BIGORNA_X - 24.0 - cx)} ${n(424.0 - cy)}") }
+    if j.pisada % 2 == 0 && j.correndo && j.anda > 0.0 { linha(mut t, "X po ${n(mx)} ${n(my)}") }
+    if j.puxa >= 0 && j.anda > 0.0 { linha(mut t, "X po ${n(j.vx[j.puxa.to_u64()] - cx)} ${n(j.vy[j.puxa.to_u64()] - cy)}") }
+    if !casa { for i in 0..j.sons.len() { if j.sons[i] == "bigorna" { linha(mut t, "X faisca ${n(BIGORNA_X - cx)} ${n(436.0 - cy)}") } } }
+    if !casa { for i in 0..4 {
+        let g = j.gente[i]
+        if g.marca_t > 2.95 { linha(mut t, "X ${if g.marca_d > 0 { "coracao" } else { "cinza" }} ${n(g.x - cx)} ${n(g.y - cy - 90.0)}") }
+    } }
+    let batendo = j.gente[FERREIRO].modo == 0 && j.gente[FERREIRO].costas || j.fole > 0
+    if !j.martelo && !casa && !batendo { linha(mut t, "J ${n(BIGORNA_X - 24.0 - cx)} ${n(424.0 - cy)}") }
     if j.gente[GUARDA].modo == 5 && !casa { balao(mut t, j.gente[GUARDA].x - cx, j.gente[GUARDA].y - cy - 138.0, "!", "#ff7a5a") }
     if j.alerta > 0.02 && !casa { linha(mut t, "A ${n(j.gente[GUARDA].x - cx)} ${n(j.gente[GUARDA].y - cy - 140.0)} 13 ${n(j.alerta * 100.0)} #ff7a5a") }
     if (j.gente[FERREIRO].modo == 1) && !casa { balao(mut t, j.gente[FERREIRO].x - cx, j.gente[FERREIRO].y - cy - 128.0, "!", "#ff7a5a") }
     if j.gente[FERREIRO].modo == 2 && !casa { balao(mut t, j.gente[FERREIRO].x - cx, j.gente[FERREIRO].y - cy - 128.0, "?", OURO) }
+    if !casa { olhares_de_volta(j, mut t) }
     if j.folego < 0.97 {
         caixa(mut t, mx - 24.0, my + 10.0, 48.0, 5.0, 2, "#1a0f24aa")
         caixa(mut t, mx - 24.0, my + 10.0, std.f64.max(3.0, 48.0 * j.folego), 5.0, 2, if j.cansada { "#ff7a5a" } else { CLARO })
     }
+    if j.zoom > 1.005 { linha(mut t, "g") }
+    if j.fole > 0 { tela_fole(j, mut t) }
     if j.tranca > 0.0 { linha(mut t, "A ${n(PORTAO_X - cx)} ${n(PORTAO_Y - 110.0 - cy)} 24 ${n(j.tranca * 100.0)} ${OURO}") }
     if j.corda > 0 { tela_corda(j, mut t) }
-    if !conversando(j) && j.corda == 0 { dica(j, mut t, mx, my) }
+    if !conversando(j) && j.corda == 0 && j.fole == 0 { dica(j, mut t, mx, my) }
     if j.cena != .Passagem { placar(j, mut t) }
 }
 
 pub fn balao(mut t: Tela, x: f64, y: f64, s: str, cor: str) {
     linha(mut t, "C ${n(x)} ${n(y)} 14 ${FUNDO}")
     texto(mut t, 22, "c", cor, x, y - 13.0, s)
+}
+
+/// O ponto para onde a câmera se aproxima: entre ela e quem está falando.
+pub fn foco(j: Jogo) -> (f64, f64) {
+    let x = j.x
+    let y = j.y
+    if j.falas.len() > 0 && j.cena == .Praca {
+        let quem = j.falas[j.fala].quem
+        for i in 0..4 { if rosto(i.to_i64()) == quem && dista(j.gente[i].x, j.gente[i].y, j.x, j.y) < 500.0 {
+            x = (x + j.gente[i].x) / 2.0
+            y = (y + j.gente[i].y) / 2.0
+        } }
+    }
+    (std.f64.clamp(x - j.cam_x, 200.0, 920.0), std.f64.clamp(y - j.cam_y - 60.0, 120.0, 520.0))
+}
+
+/// O olho dela: quem dá para reparar agora, e o quanto já reparou.
+pub fn olhares_de_volta(j: Jogo, mut t: Tela) {
+    if j.brinca == 2 {
+        let g = j.gente[CRIANCA]
+        let conta = conta_por(j.brinca_k)
+        let x = g.x - j.cam_x
+        let y = g.y - j.cam_y - 100.0
+        if j.espia { linha(mut t, "I olho ${n(x)} ${n(y)} 30") } else {
+            linha(mut t, "A ${n(x)} ${n(y)} 13 ${n(100.0 - j.brinca_t / conta * 100.0)} ${OURO}")
+            texto(mut t, 17, "c", CLARO, x, y - 11.0, "${std.f64.floor(j.brinca_t / conta * 5.0).to_i64() + 1}")
+        }
+    }
+    if conversando(j) { return }
+    for i in 0..4 {
+        if !pode_reparar(j, i) { continue }
+        let g = j.gente[i]
+        let x = g.x - j.cam_x
+        let y = g.y - j.cam_y - (if i == CRIANCA { 92.0 } else { 130.0 })
+        linha(mut t, "I olho ${n(x)} ${n(y)} 26")
+        if j.repara > 0.0 && j.repara_quem == i.to_i64() { linha(mut t, "A ${n(x)} ${n(y)} 20 ${n(j.repara * 100.0)} ${CLARO}") }
+    }
 }
 
 pub fn dica(j: Jogo, mut t: Tela, mx: f64, my: f64) {
@@ -215,12 +377,17 @@ pub fn dica(j: Jogo, mut t: Tela, mx: f64, my: f64) {
         3 => "E  Falar com o menino",
         4 => "E  Falar com a viúva",
         5 => "E  Puxar a corda",
-        6 => if j.chave { "Segure E  Girar a chave" } else if poder(j, 1) { "Segure E  Derrubar o portão" } else if poder(j, 0) { "Segure E  Abrir a tranca" } else { "E  Examinar o portão" },
+        6 => dica_portao(j),
         7 => "E  Subir até a casa",
         8 => "E  Falar com o guarda",
         9 => "E  Falar com o ferreiro",
+        10 => "E  Descansar até a noite",
+        11 => "E  Soprar o fole",
+        12 => if j.puxa >= 0 { "E  Soltar o varal" } else { "E  Puxar o varal" },
+        13 => "E  Falar com a viúva",
         _ => "",
     } }
+
     if s == "" { return }
     let w = s.len().to_f64() * 9.0 + 26.0
     let y = std.f64.min(my + 24.0, 500.0)
@@ -228,31 +395,112 @@ pub fn dica(j: Jogo, mut t: Tela, mx: f64, my: f64) {
     texto(mut t, 18, "c", CLARO, mx, y + 6.0, s)
 }
 
+pub fn dica_portao(j: Jogo) -> str {
+    let f = pode_fechadura(j)
+    if f == 3 { return "Segure E  Derrubar o portão" }
+    if f == 0 { return "Segure E  Abrir a fechadura" }
+    if f == 1 { return "Segure E  Desmontar a fechadura" }
+    if f == 2 { return "Segure E  Girar a chave" }
+    let t = pode_trave(j)
+    if t == 0 { return "Segure E  Erguer a trave" }
+    if t == 1 { return "E  Pedir ajuda ao menino" }
+    "E  Examinar o portão"
+}
+
 pub fn placar(j: Jogo, mut t: Tela) {
     if j.cena == .Praca {
+        caixa(mut t, 10.0, 8.0, 330.0, 108.0, 12, "#1a0f2488")
         for i in 0..4 {
             let k = i.to_i64()
             let g = j.gente[i]
-            let x = 48.0 + k.to_f64() * 76.0
+            let x = 52.0 + k.to_f64() * 82.0
             let aceso: i64 = if poder(j, k) { 2 } else if g.ve { 1 } else { 0 }
             linha(mut t, "M r_${rosto(k)} ${n(x)} 46 29 ${k} ${if g.crenca == 2 { n(j.carga[i] * 100.0) } else { 0 }} ${aceso}")
-            for c in 0..2 { linha(mut t, "C ${n(x - 8.0 + c.to_f64() * 16.0)} 88 5 ${if c.to_i64() < g.crenca { cor_versao(k) } else { "#1a0f2499" }}") }
-            if g.crenca == 2 { texto(mut t, 17, "c", if j.carga[i] > 0.99 { OURO } else { APAGADO }, x + 25.0, 16.0, "${k + 1}") }
+            texto(mut t, 14, "c", if g.crenca == 0 { APAGADO } else { cor_versao(k) }, x, 80.0, if g.crenca == 0 { "Apagada" } else { rotulo(k, g.face) })
+            for c in 0..2 { linha(mut t, "C ${n(x - 7.0 + c.to_f64() * 14.0)} 105 4 ${if c.to_i64() < g.crenca { cor_versao(k) } else { "#1a0f2499" }}") }
+            if g.crenca == 2 {
+                linha(mut t, "C ${n(x + 24.0)} 22 10 ${if j.carga[i] > 0.99 { OURO } else { "#5b3b62" }}")
+                texto(mut t, 14, "c", if j.carga[i] > 0.99 { "#2a1530" } else { APAGADO }, x + 24.0, 13.0, "${k + 1}")
+            }
+            if g.marca_t > 0.0 {
+                let sobe = (3.0 - g.marca_t) * 7.0
+                texto(mut t, 16, "c", if g.marca_d > 0 { "#ffc1cc" } else { "#c3b4cf" }, x, 134.0 - sobe, if g.marca_d > 0 { "mais perto" } else { "mais longe" })
+            }
         }
-        let (nome, conta) = retrato(j.quem_sou)
-        if !conversando(j) && j.corda == 0 {
-            let forte = j.quem_t < 6.0
-            texto(mut t, 34, "c", if j.quem_sou == 0 { APAGADO } else if j.quem_sou == 16 { "#ff9a86" } else { OURO }, 560.0, 546.0, nome)
-            if forte || j.quem_sou == 16 { texto(mut t, 18, "c", CLARO, 560.0, 588.0, conta) }
+        let (nome, conta) = retrato(j)
+        if !conversando(j) && j.corda == 0 && j.fole == 0 {
+            let cor: str = if j.quem_sou == 0 { APAGADO } else if j.quem_sou == 16 { "#ff9a86" } else { OURO }
+            let cheio = j.quem_t < 6.0 || j.quem_sou == 16
+            caixa(mut t, 60.0, 540.0, 130.0 + std.f64.max(nome.len().to_f64() * 14.0, if cheio { conta.len().to_f64() * 7.4 } else { 0.0 }), 74.0, 14, "#1a0f2499")
+            linha(mut t, "R h${humor(j)} 72 562 58 ${cor}")
+            texto(mut t, 32, "l", cor, 142.0, if cheio { 542.0 } else { 556.0 }, nome)
+            if cheio { texto(mut t, 17, "l", CLARO, 142.0, 584.0, conta) }
         }
+        texto(mut t, 16, "r", CLARO, 1100.0, 594.0, "C  Caderno")
     }
-    let alvo = objetivo(j)
-    texto(mut t, 18, "r", CLARO, 1100.0, 18.0, alvo)
+    metas(j, mut t)
     if j.aviso_t > 0.0 && !conversando(j) {
         let w = j.aviso.len().to_f64() * 8.6 + 40.0
-        caixa(mut t, 560.0 - w / 2.0, 112.0, w, 38.0, 8, FUNDO)
-        texto(mut t, 19, "c", CLARO, 560.0, 120.0, j.aviso)
+        caixa(mut t, 560.0 - w / 2.0, 158.0, w, 38.0, 8, FUNDO)
+        texto(mut t, 19, "c", CLARO, 560.0, 166.0, j.aviso)
     }
+}
+
+/// Objetivo maior, o que falta no portão e a dica do momento.
+pub fn metas(j: Jogo, mut t: Tela) {
+    caixa(mut t, 770.0, 8.0, 340.0, if j.cena == .Casa { 74.0 } else { 142.0 }, 12, "#1a0f2488")
+    texto(mut t, 19, "l", OURO, 786.0, 14.0, "Chegar à casa da mãe")
+    if j.cena == .Praca {
+        meta(mut t, 42.0, j.fechadura, "Abrir a fechadura do portão")
+        meta(mut t, 66.0, j.trave, "Erguer a trave do portão")
+    }
+    linha(mut t, "U 9000 16 ${CLARO} 786 ${if j.cena == .Casa { "44" } else { "96" }} 312 ${objetivo(j)}")
+}
+
+fn meta(mut t: Tela, y: f64, feito: bool, s: str) {
+    linha(mut t, "I ${if feito { "feito" } else { "falta" }} 796 ${n(y + 11.0)} 18")
+    texto(mut t, 17, "l", if feito { APAGADO } else { CLARO }, 814.0, y, s)
+}
+
+pub fn tela_fole(j: Jogo, mut t: Tela) {
+    caixa(mut t, 310.0, 446.0, 500.0, 116.0, 12, FUNDO)
+    texto(mut t, 18, "c", CLARO, 560.0, 456.0, "Segure E para soprar. Mantenha o fogo na faixa quando ele bater")
+    caixa(mut t, 390.0, 492.0, 340.0, 16.0, 8, "#5b3b62")
+    caixa(mut t, 560.0, 492.0, 102.0, 16.0, 4, "#ff9a4a")
+    linha(mut t, "C ${n(390.0 + j.calor * 340.0)} 500 12 ${CLARO}")
+    // O círculo que se fecha é a próxima batida.
+    let f = j.fole_t / BATE - std.f64.floor(j.fole_t / BATE)
+    linha(mut t, "A 412 536 11 ${n(f * 100.0)} ${OURO}")
+    for i in 0..5 { linha(mut t, "C ${n(520.0 + i.to_f64() * 20.0)} 536 6 ${if i.to_i64() < j.fole - 1 { OURO } else { "#5b3b62" }}") }
+    let s: str = match j.fole_nota {
+        1 => "No ponto!",
+        2 => "Frio demais",
+        3 => "Quente demais",
+        _ => "",
+    }
+    texto(mut t, 17, "r", if j.fole_nota == 1 { OURO } else { "#ff9a86" }, 736.0, 526.0, s)
+}
+
+pub fn tela_caderno(j: Jogo, mut t: Tela) {
+    linha(mut t, "D 62 #1a0f24")
+    caixa(mut t, 70.0, 28.0, 980.0, 574.0, 14, "#f3e2cf")
+    caixa(mut t, 558.0, 28.0, 4.0, 574.0, 0, "#d9bfa6")
+    texto(mut t, 32, "l", "#2a1530", 104.0, 42.0, "O que cada um pensa de mim")
+    for i in 0..4 {
+        let k = i.to_i64()
+        let g = j.gente[i]
+        let x: f64 = if k % 2 == 0 { 104.0 } else { 588.0 }
+        let y: f64 = if k < 2 { 104.0 } else { 334.0 }
+        linha(mut t, "M r_${rosto(k)} ${n(x + 44.0)} ${n(y + 48.0)} 42 ${k} 0 2")
+        texto(mut t, 23, "l", "#2a1530", x + 104.0, y, quem_fala(rosto(k)))
+        texto(mut t, 18, "l", "#8a2c38", x + 104.0, y + 30.0, if g.crenca == 0 { "Já não vê nenhuma versão" } else { "Vê: ${rotulo(k, g.face)}${if g.crenca == 2 { ", com certeza" } else { "" }}" })
+        for c in 0..3 { linha(mut t, "I ${if c.to_i64() < g.laco { "coracao" } else { "vazio" }} ${n(x + 114.0 + c.to_f64() * 24.0)} ${n(y + 68.0)} 19") }
+        if g.laco < 0 { texto(mut t, 16, "l", "#8a2c38", x + 184.0, y + 57.0, "magoado com você") }
+        linha(mut t, "U 9000 18 #2a1530 ${n(x)} ${n(y + 98.0)} 400 ${pensa(j, i)}")
+        linha(mut t, "I olho ${n(x + 10.0)} ${n(y + 172.0)} 18")
+        linha(mut t, "U 9000 17 #7a4a5e ${n(x + 28.0)} ${n(y + 160.0)} 380 ${notou(j, i)}")
+    }
+    texto(mut t, 17, "c", "#7a4a5e", 560.0, 570.0, "E ou C fecha")
 }
 
 pub fn tela_corda(j: Jogo, mut t: Tela) {
@@ -262,6 +510,20 @@ pub fn tela_corda(j: Jogo, mut t: Tela) {
     caixa(mut t, 518.0, 500.0, 84.0, 14.0, 4, OURO)
     linha(mut t, "C ${n(410.0 + marca(j) * 300.0)} 507 11 ${CLARO}")
     for i in 0..4 { linha(mut t, "C ${n(530.0 + i.to_f64() * 20.0)} 530 5 ${if i.to_i64() < j.corda - 1 { OURO } else { "#5b3b62" }}") }
+}
+
+/// A cara dela agora: 0 neutra, 1 desconfiada, 2 envergonhada, 3 assustada, 4 triste, 5 sorriso.
+pub fn humor(j: Jogo) -> i64 {
+    if j.cena == .Casa || j.cena == .Fim { return if j.vozes >= 3 { 4 } else { 0 } }
+    if j.tonta > 0.0 || j.quem_sou == 16 || (!conversando(j) && (j.gente[FERREIRO].modo == 1 || j.gente[GUARDA].modo == 5)) { return 3 }
+    for i in 0..4 { if j.gente[i].marca_t > 0.0 { return if j.gente[i].marca_d > 0 { 5 } else { 4 } } }
+    if j.brinca > 0 { return 5 }
+    if j.quem_sou == 0 { return 0 }
+    if poder(j, 0) && j.gente[FERREIRO].face == 0 { return 1 }
+    if poder(j, 1) { return 5 }
+    if poder(j, 2) { return 2 }
+    if poder(j, 3) { return 4 }
+    0
 }
 
 pub fn quem_fala(quem: str) -> str {
@@ -285,7 +547,7 @@ pub fn conversa(j: Jogo, mut t: Tela) {
             linha(mut t, "U ${letras} 25 ${CLARO} 210 510 700 ${f.texto}")
         } else {
             caixa(mut t, 90.0, 462.0, 940.0, 146.0, 12, FUNDO)
-            linha(mut t, "B r_${f.quem} 190 608 ${if f.quem == "moca" { "0" } else { "1" }}")
+            linha(mut t, "B ${if f.quem == "moca" { "h${humor(j)}" } else { "r_${f.quem}" }} 190 608 ${if f.quem == "moca" { "0" } else { "1" }}")
             texto(mut t, 20, "l", OURO, 306.0, 478.0, quem_fala(f.quem))
             linha(mut t, "U ${letras} 24 ${CLARO} 306 508 690 ${f.texto}")
         }
@@ -311,21 +573,55 @@ pub fn tela_fim(j: Jogo, mut t: Tela) {
         return
     }
     linha(mut t, "D 100 #2a1530")
-    texto(mut t, 46, "c", CLARO, 560.0, 60.0, "Quem ela ficou sendo")
+    texto(mut t, 46, "c", CLARO, 560.0, 26.0, "Quem ela ficou sendo")
     for i in 0..4 {
         let k = i.to_i64()
         let x = 175.0 + k.to_f64() * 257.0
         let c = j.gente[i].crenca
-        linha(mut t, "M r_${rosto(k)} ${n(x)} 236 74 ${k} 0 ${if c > 0 { "2" } else { "0" }}")
-        texto(mut t, 22, "c", if c > 0 { cor_versao(k) } else { APAGADO }, x, 330.0, destino(k, c))
+        linha(mut t, "M r_${rosto(k)} ${n(x)} 162 60 ${k} 0 ${if c > 0 { "2" } else { "0" }}")
+        texto(mut t, 21, "c", if c > 0 { cor_versao(k) } else { APAGADO }, x, 232.0, destino(k, c, j.gente[i].face))
+        for h in 0..3 { linha(mut t, "I ${if h.to_i64() < j.gente[i].laco { "coracao" } else { "vazio" }} ${n(x - 22.0 + h.to_f64() * 22.0)} 274 17") }
     }
-    texto(mut t, 21, "c", CLARO, 560.0, 420.0, match j.como {
-        0 => "O portão abriu porque alguém achava que ela era ladra.",
-        1 => "O portão caiu porque alguém achava que ela era heroína.",
-        _ => "O portão abriu porque alguém precisava de uma filha.",
-    })
-    if j.segredo { texto(mut t, 19, "c", APAGADO, 560.0, 456.0, "Ela ouviu o que diziam quando achavam que não estava ali.") }
-    if j.cena_t > 3.0 { texto(mut t, 20, "c", OURO, 560.0, 548.0, "Fim da primeira vila. Aperte E para viver outra volta") }
+    texto(mut t, 20, "c", CLARO, 560.0, 306.0, como_passou(j))
+    if j.segredo { texto(mut t, 18, "c", APAGADO, 560.0, 334.0, "Ela ouviu o que diziam quando achavam que não estava ali.") }
+    // Os dez jeitos de passar: três para a fechadura, três para a trave, e um que derruba tudo.
+    texto(mut t, 19, "l", OURO, 238.0, 372.0, "Caminhos descobertos: ${quantos(j.achados)} de 10${if j.novo_achado { ". Este é novo!" } else { "" }}")
+    for c in 0..3 { texto(mut t, 16, "c", APAGADO, 470.0 + c.to_f64() * 120.0, 402.0, match c.to_i64() {
+        0 => "Força",
+        1 => "Menino",
+        _ => "Guarda",
+    }) }
+    let bit: i64 = 1
+    for l in 0..3 {
+        let y = 428.0 + l.to_f64() * 34.0
+        texto(mut t, 16, "l", APAGADO, 238.0, y, match l.to_i64() {
+            0 => "Mãos de ladra",
+            1 => "Com o ferreiro",
+            _ => "Chave da viúva",
+        })
+        for c in 0..3 {
+            caixa(mut t, 420.0 + c.to_f64() * 120.0, y - 2.0, 100.0, 26.0, 6, if j.achados & bit != 0 { OURO } else { "#4a2c50" })
+            bit *= 2
+        }
+    }
+    caixa(mut t, 800.0, 426.0, 100.0, 94.0, 6, if j.achados & 512 != 0 { OURO } else { "#4a2c50" })
+    texto(mut t, 16, "c", APAGADO, 850.0, 402.0, "Justiceira")
+    if j.cena_t > 3.0 { texto(mut t, 20, "c", OURO, 560.0, 572.0, "Fim da primeira vila. Aperte E para viver outra volta") }
+}
+
+pub fn como_passou(j: Jogo) -> str {
+    if j.como_f == 3 || j.como_t == 3 { return "O portão caiu porque dois olhares diziam coisas opostas, e ela foi as duas." }
+    let a: str = match j.como_f {
+        0 => "A fechadura cedeu a uma ladra",
+        1 => "O ferreiro segurou os parafusos",
+        _ => "A chave era de uma filha",
+    }
+    let b: str = match j.como_t {
+        0 => "e uma heroína ergueu a trave.",
+        1 => "e um menino com medo empurrou a trave.",
+        _ => "e o guarda tirou a trave que ele mesmo pôs.",
+    }
+    "${a}, ${b}"
 }
 
 pub fn tela_casa_parada(j: Jogo, mut t: Tela) {
@@ -335,11 +631,19 @@ pub fn tela_casa_parada(j: Jogo, mut t: Tela) {
     linha(mut t, "H ${n(1565.0 - j.cam_x)} ${n(380.0 - j.cam_y)} 210 #ffc46a")
 }
 
-pub fn destino(i: i64, c: i64) -> str {
+pub fn destino(i: i64, c: i64, face: i64) -> str {
+    if face == 1 && c > 0 {
+        return match i {
+            0 => "Reconheceu a aprendiz",
+            1 => "Tem medo, e vai mesmo assim",
+            2 => "Guardou o segundo prato",
+            _ => "Disse que viu",
+        }
+    }
     match i {
         0 => if c == 0 { "Já não tem raiva" } else if c == 2 { "A maior das ladras" } else { "Ainda a Raposa" },
         1 => if c == 0 { "Deixou de acreditar" } else if c == 2 { "A Capitã voltou" } else { "Ainda espera a Capitã" },
         2 => if c == 0 { "Fechou a porta" } else if c == 2 { "Teve a filha por uma noite" } else { "Deixou a sopa no fogo" },
-        _ => if c == 0 { "Desta vez, viu" } else { "Não viu ninguém passar" },
+        _ => if c == 0 { "Desta vez, viu alguém" } else { "Não viu ninguém passar" },
     }
 }

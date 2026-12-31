@@ -1,12 +1,43 @@
 /// Todas as falas da vila e da casa, e o que cada resposta muda.
 namespace vila
 
-pub fn versao(i: i64) -> str {
-    match i {
+/// O nome de quem ela é aos olhos de cada um: face 0 é o boato, face 1 a lembrança verdadeira.
+pub fn nome_face(i: i64, face: i64) -> str {
+    match i * 2 + face {
         0 => "A ladra",
-        1 => "A heroína",
-        2 => "A filha",
-        _ => "A ninguém",
+        1 => "A aprendiz",
+        2 => "A heroína",
+        3 => "A companheira",
+        4 => "A filha",
+        5 => "A vizinha",
+        6 => "A ninguém",
+        _ => "A que partiu",
+    }
+}
+
+pub fn rotulo(i: i64, face: i64) -> str {
+    match i * 2 + face {
+        0 => "Ladra",
+        1 => "Aprendiz",
+        2 => "Heroína",
+        3 => "Companheira",
+        4 => "Filha",
+        5 => "Vizinha",
+        6 => "Ninguém",
+        _ => "A que partiu",
+    }
+}
+
+pub fn dom(i: i64, face: i64) -> str {
+    match i * 2 + face {
+        0 => "Abre fechaduras depressa.",
+        1 => "Desmonta ferro sem pressa e sem barulho.",
+        2 => "Ninguém a derruba, e ela ergue o que pesa. Mas não corre.",
+        3 => "Não faz tudo sozinha: ele passa onde ela não passa.",
+        4 => "É defendida perto da viúva. Mas não consegue mentir.",
+        5 => "Perto da viúva, ninguém levanta a mão nem a voz.",
+        6 => "Passa sem ser notada, se não fizer barulho.",
+        _ => "Ele sabe que você existe. O barulho não importa mais.",
     }
 }
 
@@ -20,33 +51,62 @@ pub fn dono(i: i64) -> str {
 }
 
 /// Nome e poder da soma das versões de agora.
-pub fn retrato(s: i64) -> (str, str) {
-    match s {
-        0 => ("Só ela", "Ninguém está olhando."),
-        1 => ("Ladra", "Abre qualquer fechadura."),
-        2 => ("Heroína", "Ninguém a derruba. Mas heroína não corre."),
-        3 => ("Justiceira", "Derruba o portão na frente de todos. Uma das duas vai se perder."),
-        4 => ("Filha", "É defendida perto da viúva. Mas não consegue mentir."),
-        5 => ("Filha perdida", "Leve a raiva dele até a porta da viúva."),
-        6 => ("Abrigo", "Quem está por perto fica seguro."),
-        8 => ("Ninguém", "Passa sem ser notada, se não fizer barulho."),
-        9 => ("Sombra", "Abre fechaduras bem debaixo do nariz dele. Não corra."),
-        10 => ("Anônima", "Forte, sem que saibam quem foi."),
-        12 => ("Ausente", "Falam de você como se não estivesse aqui."),
-        _ => ("Dividida", "Três versões ao mesmo tempo. Nenhuma obedece."),
+pub fn retrato(j: Jogo) -> (str, str) {
+    let s = j.quem_sou
+    if s == 0 { return ("Só ela", "Ninguém está olhando.") }
+    if s == 16 { return ("Dividida", "Três olhares ao mesmo tempo. Nenhuma versão obedece.") }
+    let a: i64 = -1
+    let b: i64 = -1
+    let peso: i64 = 1
+    for i in 0..4 {
+        if s & peso != 0 { if a < 0 { a = i.to_i64() } else { b = i.to_i64() } }
+        peso *= 2
     }
+    let fa = j.gente[a.to_u64()].face
+    if b < 0 { return (rotulo(a, fa), dom(a, fa)) }
+    let fb = j.gente[b.to_u64()].face
+    if fa + fb == 0 {
+        return match s {
+            3 => ("Justiceira", "Derruba o portão inteiro. Uma das duas vai se perder."),
+            5 => ("Filha perdida", "Leve a raiva dele até a porta da viúva."),
+            6 => ("Abrigo", "Quem está por perto fica seguro."),
+            9 => ("Sombra", "Abre fechaduras bem debaixo do nariz do guarda. Não corra."),
+            10 => ("Anônima", "Forte, sem que saibam quem foi."),
+            _ => ("Ausente", "Falam de você como se não estivesse aqui."),
+        }
+    }
+    ("${rotulo(a, fa)} e ${rotulo(b, fb)}", dom(if fa == 1 { a } else { b }, 1))
 }
 
+/// Por que o portão não cede agora.
+pub fn falta_no_portao(j: Jogo) -> str {
+    if olhares(j) >= 3 { return "Três olhares ao mesmo tempo. Tape a vista de alguém." }
+    if !j.fechadura && !j.trave { return "Uma fechadura e uma trave. Só ela não abre nenhuma das duas." }
+    if !j.fechadura { return "A trave já saiu. Falta quem saiba lidar com a fechadura." }
+    if poder(j, 1) && j.gente[CRIANCA].face == 0 { return "A trave treme. O menino ainda não acredita o bastante." }
+    "A fechadura abriu. A trave é pesada demais para ela sozinha."
+}
+
+/// A dica do momento, embaixo da lista de objetivos.
 pub fn objetivo(j: Jogo) -> str {
     if j.cena == .Casa { return "Bata à porta" }
     if j.portao { return "Suba até a casa da sua mãe" }
-    if j.chave { return "Use a chave no portão quando o guarda se afastar" }
-    if j.martelo && poder(j, 0) { return "Segure a ação no portão enquanto ele olha para você" }
-    if j.martelo { return "Leve o ferreiro até o portão: o olhar dele abre a tranca" }
+    if j.brinca == 1 { return "Volte para perto do poço" }
+    if j.brinca == 2 { return "Encoste na árvore sem o menino ver você andar" }
     if j.boato == 2 { return "Alcance o boato antes da porta da viúva" }
-    if j.gente[CRIANCA].modo == 1 && j.gente[CRIANCA].crenca == 2 { return "Leve o menino até o portão e derrube as grades" }
+    if j.puxa >= 0 { return "O lençol tapa a vista de quem está do outro lado" }
+    if j.martelo && !j.fechadura { return if poder(j, 0) { "Segure a ação no portão enquanto ele olha" } else { "Deixe o ferreiro ver você perto do portão" } }
+    if j.martelo { return "Devolva o martelo, se quiser" }
+    if j.fole_pode { return "Ajude o ferreiro no fole" }
+    if j.gente[FERREIRO].modo == 6 && !j.fechadura { return "Leve o ferreiro até a fechadura" }
+    if j.gente[CRIANCA].modo == 1 && !j.trave { return if j.gente[CRIANCA].face == 1 { "Leve o menino até a grade do portão" } else { "Leve o menino até a trave do portão" } }
+    if j.chave && !j.fechadura { return "Use a chave quando o guarda se afastar" }
     if j.gato == 1 { return "Puxe o gato do poço com o menino olhando" }
-    "Passe pelo portão. Fale com quem ainda lembra de você"
+    let n: i64 = 0
+    for i in 0..4 { if j.reparou[i] { n += 1 } }
+    if n == 0 { return "Pare perto de alguém que não está olhando, e repare" }
+    if j.noite == 0.0 { return "Fale com quem você reparou, ou descanse na carroça" }
+    "De noite o guarda anda, e fala sozinho"
 }
 
 pub fn abertura(mut j: Jogo) {
@@ -60,23 +120,57 @@ pub fn abertura(mut j: Jogo) {
 
 pub fn fala_ferreiro(mut j: Jogo) {
     encara(mut j, FERREIRO)
-    if j.gente[FERREIRO].crenca == 0 {
-        diz(mut j, "ferreiro", "Não sei mais quem você é. É estranho. A raiva me fazia companhia.")
+    let f = j.gente[FERREIRO]
+    if f.modo == 6 || f.modo == 7 {
+        pergunta(mut j, 9, [if f.modo == 6 { "Espere aqui, Tomé." } else { "Vem comigo?" }, "Pode voltar para a forja.", "Nada."])
         return
     }
-    diz(mut j, "ferreiro", "Raposa. Reconheci pelo jeito de andar encostada nas paredes.")
-    diz(mut j, "ferreiro", "Não havia tranca nesta vila que segurasse você. Nem a do portão.")
-    diz(mut j, "moca", "Eu nunca abri aquele portão.")
-    diz(mut j, "ferreiro", "Comigo olhando, abriria. Agora saia de perto do meu martelo.")
+    if f.face == 1 {
+        diz(mut j, "ferreiro", "O fogo hoje está bom. Fazia tempo.")
+        pergunta(mut j, 9, ["Vem comigo até o portão?", "Quem ensinou você?", "Nada."])
+        return
+    }
+    if f.crenca == 0 { diz(mut j, "ferreiro", "Não sei mais quem você é. É estranho. A raiva me fazia companhia.") }
+    else if j.disse[FERREIRO] == 0 {
+        diz(mut j, "ferreiro", "Raposa. Reconheci pelo jeito de andar encostada nas paredes.")
+        diz(mut j, "ferreiro", "Não havia tranca nesta vila que segurasse você. Nem a do portão.")
+    } else if j.gato == 2 && j.disse[FERREIRO] == 1 {
+        diz(mut j, "ferreiro", "O neto da Rosa não fala de outra coisa. Um gato, um poço, uma capitã.")
+        diz(mut j, "ferreiro", "A Raposa que eu conheço não descia em poço por ninguém.")
+        afeto(mut j, FERREIRO, 1)
+    } else if j.devolveu { diz(mut j, "ferreiro", "Você devolveu. Ainda estou tentando entender com que intenção.") }
+    else { diz(mut j, "ferreiro", "Fale longe do meu martelo.") }
+    j.disse[FERREIRO] += 1
+    if j.reparou[FERREIRO] {
+        pergunta(mut j, 7, ["Eu nunca abri aquele portão.", "E se eu fosse mesmo ladra?", "Seu ombro direito dói."])
+    } else { pergunta(mut j, 7, ["Eu nunca abri aquele portão.", "E se eu fosse mesmo ladra?"]) }
+}
+
+/// O fole terminou: ele se lembra da menina que soprava o fogo.
+pub fn lembra_ferreiro(mut j: Jogo) {
+    diz(mut j, "ferreiro", "Assim. Nem muito, nem pouco. Você não esqueceu.")
+    diz(mut j, "moca", "O quê?")
+    diz(mut j, "ferreiro", "Você tinha nove anos. Meu ombro tinha acabado de quebrar. Você vinha soprar o fole escondida e ia embora antes de eu agradecer.")
+    diz(mut j, "ferreiro", "Um dia sumiu uma lima. Foi mais fácil lembrar da lima.")
+    diz(mut j, "", "Ele olha para a mão dela como quem confere uma peça antiga e descobre que ainda serve.")
+    lembra(mut j, FERREIRO)
+    afeto(mut j, FERREIRO, 2)
 }
 
 // ── o menino ──
 
 pub fn fala_crianca(mut j: Jogo) {
     encara(mut j, CRIANCA)
-    if j.gente[CRIANCA].crenca == 0 {
+    let c = j.gente[CRIANCA]
+    if c.modo == 1 || c.modo == 6 {
+        let espera: str = if c.modo == 1 { "Espera aqui um pouco?" } else { "Vem comigo?" }
+        if c.face == 0 { pergunta(mut j, 10, [espera, "Eu tive medo na enchente. Muito.", "Nada."]) } else { pergunta(mut j, 10, [espera, "Você está bem?", "Nada."]) }
+        return
+    }
+    if c.crenca == 0 {
         diz(mut j, "crianca", "Vai embora.")
-        diz(mut j, "crianca", if j.martelo { "Se você fosse a Capitã, devolvia o martelo." } else { "A Capitã não pegava as coisas dos outros." })
+        diz(mut j, "crianca", if j.martelo { "Se você fosse a Capitã, devolvia o martelo." } else if j.devolveu { "Eu sei que você devolveu. Eu ainda estou bravo." } else { "A Capitã não pegava as coisas dos outros." })
+        if j.devolveu { pergunta(mut j, 11, ["Eu errei. Desculpa.", "Tá bom. Fica bravo."]) }
         return
     }
     if j.gato == 0 {
@@ -90,20 +184,37 @@ pub fn fala_crianca(mut j: Jogo) {
         diz(mut j, "crianca", "Ele está miando. Puxa a corda do poço. Eu fico olhando.")
         return
     }
-    j.gente[CRIANCA].modo = 1
-    diz(mut j, "crianca", "Aonde a gente vai, Capitã?")
+    pergunta_medo(mut j)
+}
+
+pub fn pergunta_medo(mut j: Jogo) {
+    posa(mut j, 8, 3.0)
+    diz(mut j, "crianca", "Na enchente, você teve medo?")
+    if j.reparou[CRIANCA] { pergunta(mut j, 6, ["Nenhum.", "Tive. Muito.", "Tive. Do escuro também, igual a você."]) } else { pergunta(mut j, 6, ["Nenhum.", "Tive. Muito."]) }
 }
 
 pub fn gato_salvo(mut j: Jogo) {
     if j.gente[CRIANCA].crenca > 0 && j.gente[CRIANCA].ve {
         diz(mut j, "crianca", "Botão! Eu sabia. Eu falei pra todo mundo que você ia voltar.")
-        diz(mut j, "crianca", "Vou com você. Comigo olhando, você derruba até aquele portão.")
-        j.gente[CRIANCA].modo = 1
-        acredita(mut j, CRIANCA, 1)
+        afeto(mut j, CRIANCA, 1)
+        pergunta_medo(mut j)
     } else {
         diz(mut j, "", "O gato sai do poço, se sacode e vai embora. Ninguém viu.")
         diz(mut j, "moca", "Tudo bem. Eu vi.")
     }
+}
+
+/// Ela chegou à árvore sem ser vista.
+pub fn ganha_brincadeira(mut j: Jogo) {
+    posa(mut j, 8, 4.0)
+    diz(mut j, "crianca", "Ai! Que susto! Como você fez isso?")
+    diz(mut j, "moca", "Fiquei parada toda vez que tive vontade de correr.")
+    diz(mut j, "crianca", "Heroína não se esconde.")
+    diz(mut j, "moca", "Eu me escondia o tempo todo.")
+    diz(mut j, "", "Ele pensa nisso com a testa franzida, como se fosse uma conta difícil. Depois segura a mão dela.")
+    diz(mut j, "crianca", "Eu caibo na grade do portão. Só não fui porque do outro lado é escuro. Se você ficar olhando, eu vou.")
+    lembra(mut j, CRIANCA)
+    afeto(mut j, CRIANCA, 1)
 }
 
 // ── a viúva ──
@@ -126,6 +237,8 @@ pub fn fala_viuva(mut j: Jogo) {
         }
         return
     }
+    if j.reparou[VIUVA] { posa(mut j, 9, 2.0) }
+    if j.furtos > 0 && j.boato != 1 && j.devolveu { diz(mut j, "viuva", "O Tomé passou aqui reclamando. Eu disse que filha minha devolve o que pega.") }
     diz(mut j, "viuva", "Lina. Minha Lina. Entre, a sopa ainda está quente.")
     diz(mut j, "", "A mesa está posta para duas. Um dos pratos tem pó.")
     diz(mut j, "viuva", "Você está magra. Comeu direito nesses anos todos?")
@@ -142,15 +255,19 @@ pub fn responde(mut j: Jogo, numero: i64, op: i64) {
                 _ => diz(mut j, "viuva", "Isso. Primeiro a sopa. Depois o mundo."),
             }
             diz(mut j, "viuva", "Sabe quem eu vejo quando olho para você?")
-            pergunta(mut j, 2, ["A sua filha.", "Eu não sou a Lina, dona Alma.", "Alguém que voltou."])
+            pergunta(mut j, 2, ["A sua filha.", if j.reparou[VIUVA] { "Para quem é o outro prato?" } else { "Eu não sou a Lina, dona Alma." }, "Alguém que voltou."])
         }
         2 => {
             match op {
                 0 => {
                     diz(mut j, "viuva", "Ela saiu por aquele portão no inverno. Eu guardei a chave para que ninguém mais saísse.")
                     diz(mut j, "viuva", "Mas você voltou. Então ele também serve para voltar.")
+                    j.mentiu = true
                 }
-                1 => {
+                1 => if j.reparou[VIUVA] {
+                    lembra_viuva(mut j)
+                    return
+                } else {
                     diz(mut j, "viuva", "Eu sei, minha filha. Eu sei.")
                     diz(mut j, "viuva", "Mas você come a sopa do mesmo jeito que ela. Me deixe ter isso por uma noite.")
                 }
@@ -192,36 +309,254 @@ pub fn responde(mut j: Jogo, numero: i64, op: i64) {
             }
         }
         5 => responde_mae(mut j, op),
+        6 => match op {
+            0 => {
+                diz(mut j, "crianca", "Eu sabia! Nenhum!")
+                diz(mut j, "crianca", "Vou com você. Comigo olhando, você ergue até a trave daquele portão.")
+                diz(mut j, "", "Ele estufa o peito. Depois olha para o poço e fica um pouco menor.")
+                j.gente[CRIANCA].modo = 1
+                acredita(mut j, CRIANCA, 1)
+            }
+            _ => {
+                diz(mut j, "crianca", if op == 1 { "Mas você ficou mesmo assim." } else { "Como você sabe do escuro?" })
+                diz(mut j, "moca", if op == 1 { "Fiquei. Com medo o tempo todo." } else { "Você contou para o poço. O poço é meio surdo." })
+                if op == 2 { afeto(mut j, CRIANCA, 1) }
+                chama_pique(mut j)
+            }
+        },
+        7 => match op {
+            0 => {
+                diz(mut j, "ferreiro", "É o que a ladra diria.")
+                diz(mut j, "ferreiro", "É também o que diria alguém que não é ladra. Esse é o problema com você.")
+            }
+            1 => {
+                diz(mut j, "ferreiro", "Então eu correria atrás. E, comigo olhando, não haveria fechadura que segurasse você.")
+                diz(mut j, "ferreiro", "Agora saia de perto do meu martelo.")
+            }
+            _ => {
+                diz(mut j, "ferreiro", "Quem contou isso?")
+                diz(mut j, "moca", "Ninguém. Você segura quando acha que não tem ninguém olhando.")
+                if j.martelo { diz(mut j, "ferreiro", "Devolva o martelo. Depois a gente fala do meu ombro.") } else {
+                    diz(mut j, "ferreiro", "Bato com um braço e sopro com o outro. Só tenho um que presta.")
+                    diz(mut j, "ferreiro", "O fole está ali. Se quer mesmo ajudar, mantenha o fogo no ponto.")
+                    j.fole_pode = true
+                }
+            }
+        },
+        8 => match op {
+            0 => lembra_guarda(mut j),
+            1 => {
+                diz(mut j, "guarda", "Moça? Eu não disse moça. Eu não disse nada.")
+                diz(mut j, "", "Ele ajeita o elmo com as duas mãos. As mãos tremem um pouco.")
+            }
+            _ => {}
+        },
+        9 => match op {
+            0 => {
+                if j.gente[FERREIRO].modo == 6 {
+                    j.gente[FERREIRO].modo = 7
+                    diz(mut j, "ferreiro", "Fico de olho daqui.")
+                } else {
+                    j.gente[FERREIRO].modo = 6
+                    diz(mut j, "ferreiro", "Vamos. Devagar, que eu já corri demais nesta vida.")
+                }
+            }
+            1 => {
+                if j.gente[FERREIRO].modo >= 6 {
+                    j.gente[FERREIRO].modo = 3
+                    j.gente[FERREIRO].ax = FORJA_X
+                    j.gente[FERREIRO].ay = FORJA_Y
+                    diz(mut j, "ferreiro", "O fogo não se cuida sozinho.")
+                } else {
+                    diz(mut j, "ferreiro", "Meu pai. Batendo. No ferro, quase sempre.")
+                    diz(mut j, "ferreiro", "Eu jurei que nunca gritaria com criança. Aí você cresceu e eu achei que podia.")
+                }
+            }
+            _ => {}
+        },
+        10 => match op {
+            0 => if j.gente[CRIANCA].modo == 1 {
+                j.gente[CRIANCA].modo = 6
+                diz(mut j, "crianca", "Tá. Mas não demora.")
+            } else {
+                j.gente[CRIANCA].modo = 1
+                diz(mut j, "crianca", "Aonde a gente vai?")
+            },
+            1 => if j.gente[CRIANCA].face == 0 {
+                diz(mut j, "crianca", "Mas você disse que não teve nenhum.")
+                diz(mut j, "moca", "Eu menti. Fiquei com vergonha de ter tido.")
+                diz(mut j, "crianca", "...")
+                diz(mut j, "crianca", "Eu tenho vergonha do meu também.")
+                acredita(mut j, CRIANCA, -1)
+                afeto(mut j, CRIANCA, 1)
+                chama_pique(mut j)
+            } else {
+                diz(mut j, "crianca", "Tô. Com medo, mas tô.")
+                diz(mut j, "crianca", "Pode as duas coisas, né? Você falou que pode.")
+            },
+            _ => {}
+        },
+        11 => if op == 0 {
+            diz(mut j, "crianca", "Capitã não pede desculpa.")
+            diz(mut j, "moca", "Então eu não sou capitã.")
+            diz(mut j, "crianca", "... Tá. Eu desculpo a que não é.")
+            j.gente[CRIANCA].modo = 0
+            acredita(mut j, CRIANCA, 1)
+            afeto(mut j, CRIANCA, 1)
+        } else {
+            diz(mut j, "crianca", "Eu vou ficar mesmo.")
+            afeto(mut j, CRIANCA, 1)
+        },
         _ => {}
     }
+}
+
+pub fn chama_pique(mut j: Jogo) {
+    diz(mut j, "crianca", "Então vamos brincar. Eu conto lá na árvore, e você vem sem eu ver.")
+    diz(mut j, "crianca", "Se eu olhar e você estiver andando, volta pro poço!")
+    j.brinca = 1
+}
+
+pub fn lembra_viuva(mut j: Jogo) {
+    diz(mut j, "viuva", "...")
+    diz(mut j, "viuva", "Para a Lina. Eu ponho todo dia. Todo dia eu lavo um prato limpo.")
+    diz(mut j, "viuva", "Ela saiu no inverno e não escreveu. Quando vi o seu cachecol na praça, eu decidi que era ela. Decidi. Você entende?")
+    diz(mut j, "moca", "Entendo.")
+    diz(mut j, "viuva", "Você é a menina da casa de cima. Naquela noite você me trouxe lenha e ficou sentada ali, sem dizer nada, até o fogo pegar.")
+    diz(mut j, "viuva", "Ninguém mais ficou. E eu passei sete anos sem me lembrar de quem tinha ficado.")
+    diz(mut j, "", "Ela tira o segundo prato da mesa. Demora com ele nas mãos. Depois acende a lanterna.")
+    diz(mut j, "viuva", "A chave era para ela, e fica com ela. Mas eu posso descer essa escada e dar assunto ao Bento.")
+    j.jantou = true
+    lembra(mut j, VIUVA)
+    afeto(mut j, VIUVA, 3)
+    j.gente[VIUVA].modo = 1
+    j.gente[VIUVA].costas = false
+    if j.noite == 0.0 { anoitece(mut j) }
 }
 
 pub fn entrega_chave(mut j: Jogo) {
     j.chave = true
     j.sons.push("chave")
     diz(mut j, "viuva", "Leve a chave. Eu não preciso mais trancar ninguém.")
-    diz(mut j, "viuva", "Essa fechadura range. De noite o Bento faz a ronda até aqui. Espere ele se afastar.")
+    diz(mut j, "viuva", "Essa fechadura range. De noite o Bento faz a ronda até aqui. Espere ele se afastar. E a trave pesa.")
 }
 
 // ── o guarda ──
 
 pub fn fala_guarda(mut j: Jogo) {
-    diz(mut j, "moca", "Boa noite.")
+    if j.gente[GUARDA].face == 1 {
+        if j.trave { diz(mut j, "guarda", "Vá. Desta vez eu vi quem passou.") } else {
+            diz(mut j, "guarda", "Deixe a trave comigo. Fui eu que pus.")
+            ergue_trave(mut j)
+        }
+        return
+    }
+    if j.reparou[GUARDA] {
+        diz(mut j, "guarda", "...")
+        pergunta(mut j, 8, ["Fui eu que passei naquela noite.", "Que moça, Bento?", "(Ir embora.)"])
+        return
+    }
+    diz(mut j, "moca", if j.noite > 0.0 { "Boa noite." } else { "Boa tarde." })
     diz(mut j, "guarda", "...")
     diz(mut j, "guarda", "Jurava ter ouvido alguma coisa.")
     diz(mut j, "", "Ele olha através de você. Enquanto você andar devagar, vai continuar assim.")
 }
 
+pub fn ergue_trave(mut j: Jogo) {
+    j.gente[GUARDA].modo = 7
+    j.gente[GUARDA].t = 0.0
+    j.gente[GUARDA].ax = PORTAO_X - 26.0
+    j.gente[GUARDA].ay = PORTAO_Y + 24.0
+}
+
+pub fn lembra_guarda(mut j: Jogo) {
+    diz(mut j, "guarda", "...")
+    diz(mut j, "", "Ele tira o elmo. Tem o cabelo amassado e os olhos de quem dorme mal.")
+    diz(mut j, "guarda", "Você estava sem casaco. Eu devia ter perguntado o seu nome. Devia ter perguntado se tinha para onde ir.")
+    diz(mut j, "guarda", "Abri o portão e olhei para o outro lado. No dia seguinte me perguntaram, e eu disse que não tinha visto ninguém.")
+    diz(mut j, "guarda", "É fácil. Você diz uma vez, e depois tem que não ver mais nada, para combinar.")
+    diz(mut j, "moca", "Você abriu. Naquela noite, era só isso que eu precisava.")
+    diz(mut j, "guarda", "Então deixe eu fazer direito desta vez.")
+    lembra(mut j, GUARDA)
+    afeto(mut j, GUARDA, 2)
+    if j.trave { j.gente[GUARDA].modo = 8 } else { ergue_trave(mut j) }
+}
+
 /// Perto da viúva e do guarda ao mesmo tempo, falam dela como se não estivesse ali.
 pub fn ouve_segredo(mut j: Jogo) {
-    if j.segredo || j.noite < 1.0 || sou(j) != 12 { return }
-    if dista(j.gente[GUARDA].x, j.gente[GUARDA].y, PORTA_X, PORTA_Y) > 400.0 { return }
+    if j.segredo || j.noite < 1.0 || j.martelo { return }
+    let v = j.gente[VIUVA]
+    let g = j.gente[GUARDA]
+    let junto = v.modo == 2 && g.modo == 6
+    if !junto && sou(j) != 12 { return }
+    if dista(g.x, g.y, v.x, v.y) > 400.0 || dista(j.x, j.y, v.x, v.y) > 300.0 { return }
     j.segredo = true
     diz(mut j, "viuva", "Está ouvindo, Bento? Ela voltou, a moça da casa de cima.")
     diz(mut j, "guarda", "Que moça?")
     diz(mut j, "viuva", "A que vinha todo dia perguntar se a mãe tinha dito o nome dela. Todo dia, até o dia em que foi embora.")
     diz(mut j, "guarda", "E a mãe disse?")
     diz(mut j, "viuva", "...")
+    if junto { diz(mut j, "guarda", "Eu abri o portão para ela, dona Alma. Naquela noite. Fui eu.") }
+    if junto { j.reparou[GUARDA] = true }
+}
+
+/// O que ela percebe em alguém que não sabe que está sendo visto.
+pub fn reparado(mut j: Jogo, i: i64) {
+    match i {
+        0 => {
+            diz(mut j, "", "Entre uma batida e outra, o ferreiro segura o ombro direito. Só quando acha que ninguém vê.")
+            diz(mut j, "moca", "Ele bate com esse braço o dia inteiro.")
+        }
+        1 => {
+            diz(mut j, "", "O menino cochicha para dentro do poço: \"Não fica com medo, Botão. Eu também tenho, de noite, e passa.\"")
+            diz(mut j, "moca", "Ele não contou isso para mais ninguém.")
+        }
+        2 => {
+            diz(mut j, "", "Lá dentro, a viúva ajeita um segundo prato na mesa. Limpa o pó com a manga e deixa no lugar.")
+            diz(mut j, "moca", "Faz tempo que ninguém come ali.")
+        }
+        _ => {
+            diz(mut j, "guarda", "Sete anos. Ela estava sem casaco. Podia ter perguntado o nome.")
+            diz(mut j, "", "O guarda fala com a própria lança. Depois endireita as costas e volta a não ver nada.")
+        }
+    }
+}
+
+// ── o caderno: o que cada um pensa dela, com tudo o que aconteceu ──
+
+pub fn pensa(j: Jogo, i: u64) -> str {
+    let g = j.gente[i]
+    match i {
+        0 => if g.face == 1 { "Lembra de uma menina que soprava o fole e saía antes do obrigado." }
+            else if g.crenca == 0 { "Passou sete anos com raiva de alguém que não era você. Agora não sabe onde pôr as mãos." }
+            else if j.martelo { "Quer o martelo de volta. E quer ter razão." }
+            else if j.devolveu && j.furtos > 1 { "Você pega e devolve. Ele já não sabe se está bravo ou se está se divertindo." }
+            else if j.devolveu { "Você devolveu. Isso não cabe na história que ele conta." }
+            else { "Acha que toda fechadura desta vila já foi sua." },
+        1 => if g.face == 1 { if g.laco < 2 { "Sabe que você erra. Está decidindo se tudo bem." } else { "Sabe que você teve medo e ficou. Quer aprender essa parte." } }
+            else if g.crenca == 0 { "Tirou você da história da ponte." }
+            else if g.crenca == 2 { "Você disse que não teve medo. Agora ele tem vergonha do dele." }
+            else if j.gato == 2 { "Você salvou o Botão. Ele quer perguntar uma coisa." }
+            else { "Conhece você de uma história que a avó aumentou um pouco a cada noite." },
+        2 => if g.face == 1 { "Lembra de quem ficou sentada até o fogo pegar. Chama você de menina, não de filha." }
+            else if g.crenca == 0 { "Ouviu dizer que você roubou. A Lina dela não roubava." }
+            else if j.mentiu { "Chama você de Lina. Você deixou." }
+            else if j.chave { "Você disse a verdade e ela escolheu não ouvir. Só por uma noite." }
+            else { "Viu o cachecol vermelho de longe e decidiu que era a filha." },
+        _ => if g.face == 1 { "Viu você ir embora, há sete anos. Desta vez disse em voz alta." }
+            else if g.crenca == 0 { "Viu alguém. Está torcendo para ter sido o vento." }
+            else { "Olha através de você. É preciso muito esforço para não ver uma pessoa." },
+    }
+}
+
+pub fn notou(j: Jogo, i: u64) -> str {
+    if !j.reparou[i] { return if i == GUARDA { "Ainda não reparei nele. De dia ele nem se mexe." } else if i == VIUVA { "Ainda não reparei nela quando ela não está olhando." } else { "Ainda não reparei nele quando ele não está olhando." } }
+    match i {
+        0 => "Segura o ombro direito quando acha que ninguém vê.",
+        1 => "Tem medo do escuro. Contou para o poço.",
+        2 => "Põe dois pratos na mesa.",
+        _ => "Fala sozinho sobre uma moça sem casaco.",
+    }
 }
 
 // ── a casa ──
@@ -271,13 +606,18 @@ pub fn passo_casa(mut j: Jogo, e: Entrada, dt: f64) {
         diz(mut j, "moca", "Mãe.")
         diz(mut j, "mae", "Desculpe. Eu esqueço os rostos. A senhora é...?")
         let ops: Vec<str> = []
-        for i in 0..4 { if j.gente[i].crenca > 0 { ops.push(FRASES[i].clone()) } }
+        for i in 0..4 { if j.gente[i].crenca > 0 { ops.push(FRASES[i * 2 + j.gente[i].face.to_u64()].clone()) } }
         ops.push("(Não dizer nada.)")
         pergunta(mut j, 5, ops)
     }
 }
 
-pub const FRASES: [str; 4] = ["Dizem que sou ladra.", "Dizem que fui heroína.", "Sou filha de alguém.", "Ninguém."]
+pub const FRASES: [str; 8] = [
+    "Dizem que sou ladra.", "Eu sei cuidar de um fogo.",
+    "Dizem que fui heroína.", "Sou medrosa. Mas venho mesmo assim.",
+    "Sou filha de alguém.", "Sou a menina da casa de cima.",
+    "Ninguém.", "Sou a que foi embora.",
+]
 
 pub fn na_porta(j: Jogo) -> bool { dista(j.x, j.y, 1565.0, 452.0) < 100.0 }
 
@@ -287,7 +627,7 @@ pub fn responde_mae(mut j: Jogo, op: i64) {
     let n: i64 = 0
     for i in 0..4 {
         if j.gente[i].crenca == 0 { continue }
-        if n == op { qual = i.to_i64() }
+        if n == op { qual = if j.gente[i].face == 1 { i.to_i64() + 10 } else { i.to_i64() } }
         n += 1
     }
     match qual {
@@ -308,6 +648,26 @@ pub fn responde_mae(mut j: Jogo, op: i64) {
             diz(mut j, "moca", "A senhora lembra da batida?")
             diz(mut j, "mae", "Minha mão lembra. Já estava na maçaneta.")
         }
+        10 => {
+            diz(mut j, "mae", "Então sabe esperar. Pouca gente espera o fogo.")
+            diz(mut j, "moca", "A senhora que me ensinou.")
+            diz(mut j, "mae", "Foi? Que bom que ensinei alguma coisa.")
+        }
+        11 => {
+            diz(mut j, "mae", "Quem tem medo segura a mão da gente com mais força.")
+            diz(mut j, "moca", "A sua era quente.")
+            diz(mut j, "mae", "Ainda é. Veja.")
+        }
+        12 => {
+            diz(mut j, "mae", "Mas a casa de cima é esta.")
+            diz(mut j, "moca", "É.")
+            diz(mut j, "mae", "Então a senhora está quase chegando.")
+        }
+        13 => {
+            diz(mut j, "mae", "E foi ruim, por lá?")
+            diz(mut j, "moca", "Foi longe.")
+            diz(mut j, "mae", "Longe cansa. Sente um pouco no banco.")
+        }
         _ => {
             diz(mut j, "mae", "Não precisa dizer. Quem chega cansado não devia ter que se explicar.")
         }
@@ -317,5 +677,9 @@ pub fn responde_mae(mut j: Jogo, op: i64) {
     diz(mut j, "", "A porta fica encostada. A luz continua na janela.")
     diz(mut j, "moca", "Se eu souber quem é, eu volto e conto.")
     diz(mut j, "", "Ela desce pelo outro lado do morro. Na vila seguinte, já falam de uma moça de cachecol vermelho.")
+    let bit: i64 = if j.como_f == 3 || j.como_t == 3 { 512 } else { 1 << (j.como_f * 3 + j.como_t) }
+    j.novo_achado = j.achados & bit == 0
+    j.achados = j.achados | bit
+    j.sons.push("fim")
     muda(mut j, .Fim)
 }

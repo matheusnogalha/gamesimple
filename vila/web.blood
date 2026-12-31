@@ -23,6 +23,44 @@ pub fn vila_quadro(jogo: u64, ms: i32, teclas: u32, mx: i32, my: i32, mut out: [
     r ?? 0
 }
 
+/// Avisa se há partida guardada e quais caminhos já foram descobertos.
+@export("vila_marca")
+pub fn vila_marca(jogo: u64, salvo: u32, achados: i32) -> u32 {
+    let r = std.hot.try_with_box_mut<Jogo, u32>(jogo) { mut j =>
+        j.tem_salvo = salvo != 0
+        j.op = 0
+        j.achados = achados.to_i64()
+        1
+    }
+    r ?? 0
+}
+
+/// Escreve a partida como números separados por espaço. Zero quer dizer que agora não é hora de guardar.
+@export("vila_guarda")
+pub fn vila_guarda(jogo: u64, mut out: [u8]) -> u32 {
+    let r = std.hot.try_with_box_mut<Jogo, u32>(jogo) { mut j =>
+        if !pode_guardar(j) { return 0 }
+        let v = guarda(j)
+        let b = std.bytes.Bytes.with_capacity(1024)
+        for i in 0..v.len() { b.push_str("${v[i]} ") }
+        let s = b.view_of()
+        if s.len() > out.len() { return 0 }
+        for i in 0..s.len() { out[i] = s[i] }
+        s.len().to_u32()
+    }
+    r ?? 0
+}
+
+/// Repõe uma partida guardada, número por número.
+@export("vila_repoe")
+pub fn vila_repoe(jogo: u64, i: u32, valor: i32) -> u32 {
+    let r = std.hot.try_with_box_mut<Jogo, u32>(jogo) { mut j =>
+        repoe(mut j, i.to_i64(), valor.to_i64())
+        1
+    }
+    r ?? 0
+}
+
 pub fn entrada(antes: u32, teclas: u32, mx: i32, my: i32) -> Entrada {
     let toque = teclas & ~antes
     let v: i64 = if toque & 128 != 0 { 1 } else if toque & 256 != 0 { 2 } else if toque & 512 != 0 { 3 } else if toque & 1024 != 0 { 4 } else { 0 }
@@ -36,6 +74,7 @@ pub fn entrada(antes: u32, teclas: u32, mx: i32, my: i32) -> Entrada {
         t_cima: toque & 1 != 0,
         t_baixo: toque & 2 != 0,
         t_versao: v,
+        t_caderno: toque & 2048 != 0,
         mx: mx.to_f64() / 10.0,
         my: my.to_f64() / 10.0,
     }

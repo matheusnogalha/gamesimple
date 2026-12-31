@@ -9,7 +9,16 @@ SITE = AQUI.parent / 'site'
 K = 2048 / 2000            # os pontos abaixo foram medidos numa vista de 2000 px
 N = 1.5                    # figuras guardadas em 1,5 px por px do mundo
 P = lambda pts: [(x * K, y * K) for x, y in pts]
-abre = lambda n: Image.open(AQUI / 'fonte' / (n + '.png')).convert('RGBA')
+def abre(n):
+    f = AQUI / 'fonte' / (n + '.png'); return Image.open(f if f.exists() else f.with_suffix('.jpg')).convert('RGBA')
+def sem_branco(n, vaos=0, fino=1):
+    """Tira o fundo branco ligado à borda e, se pedido, os vãos brancos maiores que `vaos` pixels."""
+    from scipy import ndimage
+    img = abre(n); a = np.array(img); perto = 255 - a[..., :3].min(2).astype(int)
+    rot, k = ndimage.label(perto < 26); fora = set(np.unique(np.r_[rot[0], rot[-1], rot[:, 0], rot[:, -1]])) - {0}
+    if vaos: ids = range(1, k + 1); fora |= set(1 + np.where((ndimage.sum(perto < 26, rot, ids) > vaos) & (ndimage.median(perto, rot, ids) < 14))[0])   # o branco dos olhos não é puro
+    dentro = ndimage.binary_erosion(~np.isin(rot, list(fora)), iterations=fino)   # come parte do contorno, mais grosso que o do resto do jogo
+    a[..., 3] = np.array(Image.fromarray((dentro * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(.8))); return Image.fromarray(a)
 
 # ── figuras ──
 figs, pecas = {}, []
@@ -31,10 +40,10 @@ def recorta(folha, cols, lins, nomes, altura, base=0, banda=(.55, .78), so=None)
         q = q.crop((x0, y0, x1, y1)); q = q.resize((max(1, round(q.width * escala)), max(1, round(q.height * escala))), Image.LANCZOS)
         pecas.append((nome, q, meio * escala))
 def anda(folha, prefixo, altura): recorta(folha, 5, 2, [f'{prefixo}{i}' for i in range(5)] + [f'{prefixo}_c{i}' for i in range(5)], altura)
-def solta(folha, nomes, alturas, lins=1):
+def solta(folha, nomes, alturas, lins=1, img=None):
     """Peças separadas por espaço vazio, da esquerda para a direita e de cima para baixo."""
     from scipy import ndimage
-    img = abre(folha); a = np.array(img)[..., 3]
+    img = img or abre(folha); a = np.array(img)[..., 3]
     rot, n = ndimage.label(ndimage.binary_dilation(a > 90, iterations=3)); caixas = ndimage.find_objects(rot)
     tam = ndimage.sum(a > 90, rot, range(1, n + 1)); maiores = sorted(np.argsort(tam)[::-1][:len(nomes)], key=lambda i: (caixas[i][0].start * 2 // img.height if lins > 1 else 0, caixas[i][1].start))
     for nome, alt, i in zip(nomes, alturas, maiores):
@@ -44,15 +53,55 @@ anda('moca', 'moca', 100); anda('ferreiro', 'ferreiro', 112); anda('crianca', 'c
 recorta('versoes', 6, 1, ['viuva0', 'viuva_chave'], 96)
 solta('criaturas', ['v0', 'v1', 'v2', 'v3', 'boato', 'gato'], [140, 150, 128, 140, 34, 40])
 solta('rostos', ['r_moca', 'r_ferreiro', 'r_viuva', 'r_crianca', 'r_guarda', 'r_mae'], [150] * 6, 2)
+def quadros(folha, nomes, altura, ref=0, lins=2):
+    """Folhas de movimento: cada fila divide o mesmo chão, para o pulo e o agachar aparecerem. O lenço vermelho não conta no eixo."""
+    from scipy import ndimage
+    img = abre(folha); px = np.array(img).astype(int); a = px[..., 3]
+    rot, n = ndimage.label(ndimage.binary_dilation(a > 90, iterations=2)); caixas = ndimage.find_objects(rot)
+    tam = ndimage.sum(a > 90, rot, range(1, n + 1)); fila = lambda i: min(lins - 1, int(caixas[i][0].stop / img.height * lins - .12))
+    maiores = sorted(np.argsort(tam)[::-1][:len(nomes)], key=lambda i: (fila(i), caixas[i][1].start))
+    e = altura * N / (caixas[maiores[ref]][0].stop - caixas[maiores[ref]][0].start)
+    for nome, i in zip(nomes, maiores):
+        chao = max(caixas[j][0].stop for j in maiores if fila(j) == fila(i)); sy, sx = caixas[i]; m = np.where(rot == i + 1, a, 0)
+        lenco = (px[..., 0] > 150) & (px[..., 1] < 95) & (px[..., 2] < 95); corpo = (m > 90) & ~lenco; corpo[:sy.start + (sy.stop - sy.start) // 4] = False
+        q = img.copy(); q.putalpha(Image.fromarray(m.astype('uint8'))); q = q.crop((sx.start, sy.start, sx.stop, chao))
+        pecas.append((nome, q.resize((round(q.width * e), round(q.height * e)), Image.LANCZOS), (np.where(corpo)[1].mean() - sx.start) * e))
+f = lambda p, n=6: [f'{p}{i}' for i in range(n)]
+quadros('moca_anda', f('moca_a') + f('moca_ac'), 100); quadros('moca_corre', f('moca_r') + f('moca_rc'), 95, 1); quadros('moca_faz', f('moca_p', 12), 100)
+quadros('ferreiro_faz', f('ferreiro_a') + f('ferreiro_p'), 112); quadros('crianca_faz', f('crianca_r') + f('crianca_p'), 70, 1)
+quadros('viuva_guarda', f('viuva_a', 4) + ['viuva_l', 'viuva_m'] + f('guarda_p'), 96)
+def sem_gola(img):
+    """Redesenha o casaco dos retratos sem a lapela, como ele é no jogo: azul, fechado, com um friso vermelho."""
+    from scipy import ndimage
+    a = np.array(img)[..., 3] > 90; rot, n = ndimage.label(a); alfa = img.getchannel('A')
+    for i, (sy, sx) in enumerate(ndimage.find_objects(rot)):
+        if sy.stop - sy.start < 300: continue
+        G = 2; w, h = 510 * G, 640 * G; t = Image.new('RGBA', (w, h)); d = ImageDraw.Draw(t)   # medidas tiradas do primeiro retrato, ampliado 2x
+        azul, sombra, tinta, friso = (41, 50, 74, 255), (31, 38, 60, 255), (24, 14, 26, 255), (176, 52, 44, 255)
+        d.polygon([(258, 852), (300, 868), (365, 905), (440, 946), (520, 976), (590, 988), (664, 984), (684, 1060), (706, 1236), (300, 1236), (262, 1100), (245, 980)], fill=azul)
+        d.polygon([(258, 852), (365, 905), (440, 946), (520, 976), (590, 988), (664, 984), (667, 1016), (560, 1018), (430, 976), (330, 920), (262, 888)], fill=sombra)
+        d.polygon([(560, 990), (664, 984), (684, 1060), (706, 1236), (640, 1236), (612, 1100)], fill=sombra)
+        d.line([(556, 992), (590, 1080), (622, 1236)], fill=friso, width=13, joint='curve'); d.line([(548, 992), (581, 1080), (612, 1236)], fill=tinta, width=5, joint='curve')
+        d.line([(345, 1000), (372, 1090), (384, 1200)], fill=sombra, width=9, joint='curve')
+        d.line([(160, 846), (258, 850), (300, 868), (365, 905), (440, 946), (520, 976), (590, 988), (664, 984)], fill=tinta, width=8, joint='curve'); d.line([(664, 984), (682, 1060), (706, 1236)], fill=tinta, width=7, joint='curve')
+        d.polygon([(803, 884), (832, 846), (872, 930), (842, 950)], fill=azul); d.line([(830, 838), (803, 884), (842, 960)], fill=tinta, width=7, joint='curve')
+        t = t.filter(ImageFilter.GaussianBlur(1)).resize((510, 640), Image.LANCZOS)
+        img.alpha_composite(t, (max(0, sx.start - 14), max(0, sy.start - 37)))
+    img.putalpha(Image.fromarray(np.minimum(np.array(alfa), np.array(img.getchannel('A'))))); return img
+solta('', [f'h{i}' for i in range(6)], [150] * 6, 2, sem_gola(sem_branco('moca_expressoes', 30, 4)))   # neutra, desconfiada, envergonhada, assustada, triste, sorriso
+solta('', ['x0', 'x1', 'x2', 'moca_pega', 'moca_olha', 'moca_medo'], [92, 86, 66, 72, 100, 94], 2, sem_branco('moca_gestos', 30, 2))
+pecas = [p for p in pecas if p[0][0] != 'x']
+solta('objetos', ['varal0', 'varal1', 'trave', 'fole', 'lanterna', 'caderno'], [112, 112, 38, 40, 30, 30])
 W = 2048; x = y = alto = 0; pos = []
 for nome, q, meio in sorted(pecas, key=lambda p: -p[1].height):
     if x + q.width > W: x, y, alto = 0, y + alto + 3, 0
     pos.append((x, y, nome, q, meio)); x += q.width + 3; alto = max(alto, q.height)
 folha = Image.new('RGBA', (W, y + alto))
 for x, y, nome, q, meio in pos: folha.paste(q, (x, y)); figs[nome] = [x, y, q.width, q.height, round(meio)]
-folha.save(SITE / 'figuras.webp', quality=90, method=6)
+folha.save(SITE / 'figuras.webp', quality=88, method=6)
 
 # ── cenas ──
+abre('capa').convert('RGB').resize((1792, 1008), Image.LANCZOS).save(SITE / 'capa.webp', quality=86, method=6)
 praca = abre('praca').convert('RGB'); praca.save(SITE / 'praca.webp', quality=88, method=6)
 abre('casa').convert('RGB').save(SITE / 'casa.webp', quality=88, method=6)
 def mascara(pts, suave=1.2):
@@ -114,3 +163,8 @@ if __name__ == '__main__':
         for n, (x, y, b) in camadas.items(): c = Image.open(SITE / f'c_{n}.webp').convert('RGBA'); o.alpha_composite(c, (x, y))
         o.convert('RGB').resize((1024, 576)).save('/tmp/ver_camadas.png')
         o = Image.new('RGBA', folha.size, (90, 110, 100, 255)); o.alpha_composite(folha); o.convert('RGB').save('/tmp/ver_figs.png')
+        for grupo in ('moca_a', 'moca_ac', 'moca_r', 'moca_rc', 'moca_p', 'ferreiro_a', 'ferreiro_p', 'crianca_r', 'crianca_p', 'viuva_a', 'guarda_p'): print(grupo, [figs[n][2:] for n in figs if n.startswith(grupo) and n[len(grupo):].isdigit()])
+        o = Image.new('RGBA', (2100, 1500), (110, 130, 120, 255)); nomes = f('moca_a') + f('moca_ac') + f('moca_r') + f('moca_rc') + f('moca_p', 12) + f('ferreiro_a') + f('ferreiro_p') + f('crianca_r') + f('crianca_p') + f('viuva_a', 4) + ['viuva_l', 'viuva_m'] + f('guarda_p') + ['h0', 'h1', 'h2', 'h3', 'h4', 'h5', 'moca_pega', 'moca_olha', 'moca_medo', 'moca0', 'ferreiro0', 'crianca0', 'viuva0', 'guarda0', 'varal0', 'varal1', 'trave', 'fole', 'lanterna', 'caderno']
+        for i, n in enumerate(nomes):
+            x, y, w, h, m = figs[n]; ox, oy = 90 + i % 12 * 170, 215 + i // 12 * 210; o.alpha_composite(folha.crop((x, y, x + w, y + h)), (max(0, ox - m), oy - h)); ImageDraw.Draw(o).line([ox - 60, oy, ox + 60, oy], fill=(255, 255, 255, 120)); ImageDraw.Draw(o).line([ox, oy, ox, oy - 40], fill=(255, 255, 255, 160))
+        o.convert('RGB').save('/tmp/ver_quadros.png')

@@ -4,6 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 [ -f site/praca.webp ] || python3 arte/preparar.py
+mkdir -p site/som && cp som/*.mp3 site/som/
 blood build vila.root --target wasm32-unknown-unknown --emit cdylib -o site/vila.wasm
 python3 - <<'PY'
 import base64, pathlib

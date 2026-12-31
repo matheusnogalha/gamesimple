@@ -1,0 +1,174 @@
+/// Guarda e repõe a partida. A ordem dos números é a mesma nas duas funções.
+namespace vila
+
+/// Só guarda em momento calmo, para nunca acordar no meio de uma fuga.
+pub fn pode_guardar(j: Jogo) -> bool {
+    j.cena == .Praca && !conversando(j) && j.corda == 0 && j.fole == 0 && j.brinca == 0 && j.tranca == 0.0 && j.chamada < 0
+        && (j.gente[FERREIRO].modo == 0 || j.gente[FERREIRO].modo == 6) && j.gente[GUARDA].modo != 5 && j.gente[CRIANCA].modo != 4
+}
+
+pub fn guarda(j: Jogo) -> Vec<i64> {
+    let v: Vec<i64> = [VERSAO_SALVA]
+    v.push(n(j.x * 100.0))
+    v.push(n(j.y * 100.0))
+    v.push(n(j.gente[0].x * 100.0))
+    v.push(n(j.gente[0].y * 100.0))
+    v.push(n(j.gente[0].ax * 100.0))
+    v.push(n(j.gente[0].ay * 100.0))
+    v.push(j.gente[0].crenca)
+    v.push(j.gente[0].face)
+    v.push(j.gente[0].laco)
+    v.push(j.gente[0].modo)
+    v.push(if j.reparou[0] { 1 } else { 0 })
+    v.push(j.disse[0])
+    v.push(n(j.carga[0] * 100.0))
+    v.push(n(j.gente[1].x * 100.0))
+    v.push(n(j.gente[1].y * 100.0))
+    v.push(n(j.gente[1].ax * 100.0))
+    v.push(n(j.gente[1].ay * 100.0))
+    v.push(j.gente[1].crenca)
+    v.push(j.gente[1].face)
+    v.push(j.gente[1].laco)
+    v.push(j.gente[1].modo)
+    v.push(if j.reparou[1] { 1 } else { 0 })
+    v.push(j.disse[1])
+    v.push(n(j.carga[1] * 100.0))
+    v.push(n(j.gente[2].x * 100.0))
+    v.push(n(j.gente[2].y * 100.0))
+    v.push(n(j.gente[2].ax * 100.0))
+    v.push(n(j.gente[2].ay * 100.0))
+    v.push(j.gente[2].crenca)
+    v.push(j.gente[2].face)
+    v.push(j.gente[2].laco)
+    v.push(j.gente[2].modo)
+    v.push(if j.reparou[2] { 1 } else { 0 })
+    v.push(j.disse[2])
+    v.push(n(j.carga[2] * 100.0))
+    v.push(n(j.gente[3].x * 100.0))
+    v.push(n(j.gente[3].y * 100.0))
+    v.push(n(j.gente[3].ax * 100.0))
+    v.push(n(j.gente[3].ay * 100.0))
+    v.push(j.gente[3].crenca)
+    v.push(j.gente[3].face)
+    v.push(j.gente[3].laco)
+    v.push(j.gente[3].modo)
+    v.push(if j.reparou[3] { 1 } else { 0 })
+    v.push(j.disse[3])
+    v.push(n(j.carga[3] * 100.0))
+    v.push(n(j.relogio * 100.0))
+    v.push(n(j.noite * 100.0))
+    v.push(n(j.boato_t * 100.0))
+    v.push(j.furtos)
+    v.push(j.gato)
+    v.push(j.boato)
+    v.push(j.como_f)
+    v.push(j.como_t)
+    v.push(j.brinca)
+    v.push(j.contou)
+    v.push(if j.martelo { 1 } else { 0 })
+    v.push(if j.chave { 1 } else { 0 })
+    v.push(if j.jantou { 1 } else { 0 })
+    v.push(if j.portao { 1 } else { 0 })
+    v.push(if j.fechadura { 1 } else { 0 })
+    v.push(if j.trave { 1 } else { 0 })
+    v.push(if j.segredo { 1 } else { 0 })
+    v.push(if j.ensinou { 1 } else { 0 })
+    v.push(if j.fole_pode { 1 } else { 0 })
+    v.push(if j.devolveu { 1 } else { 0 })
+    v.push(if j.mentiu { 1 } else { 0 })
+    v.push(n(j.vx[0] * 100.0))
+    v.push(n(j.vy[0] * 100.0))
+    v.push(n(j.vx[1] * 100.0))
+    v.push(n(j.vy[1] * 100.0))
+    v.push(n(j.t * 100.0))
+    v
+}
+
+pub const VERSAO_SALVA: i64 = 2
+
+pub fn repoe(mut j: Jogo, i: i64, v: i64) {
+    let f = v.to_f64() / 100.0
+    match i {
+        1 => j.x = f,
+        2 => j.y = f,
+        3 => j.gente[0].x = f,
+        4 => j.gente[0].y = f,
+        5 => j.gente[0].ax = f,
+        6 => j.gente[0].ay = f,
+        7 => j.gente[0].crenca = v,
+        8 => j.gente[0].face = v,
+        9 => j.gente[0].laco = v,
+        10 => j.gente[0].modo = v,
+        11 => j.reparou[0] = v == 1,
+        12 => j.disse[0] = v,
+        13 => j.carga[0] = f,
+        14 => j.gente[1].x = f,
+        15 => j.gente[1].y = f,
+        16 => j.gente[1].ax = f,
+        17 => j.gente[1].ay = f,
+        18 => j.gente[1].crenca = v,
+        19 => j.gente[1].face = v,
+        20 => j.gente[1].laco = v,
+        21 => j.gente[1].modo = v,
+        22 => j.reparou[1] = v == 1,
+        23 => j.disse[1] = v,
+        24 => j.carga[1] = f,
+        25 => j.gente[2].x = f,
+        26 => j.gente[2].y = f,
+        27 => j.gente[2].ax = f,
+        28 => j.gente[2].ay = f,
+        29 => j.gente[2].crenca = v,
+        30 => j.gente[2].face = v,
+        31 => j.gente[2].laco = v,
+        32 => j.gente[2].modo = v,
+        33 => j.reparou[2] = v == 1,
+        34 => j.disse[2] = v,
+        35 => j.carga[2] = f,
+        36 => j.gente[3].x = f,
+        37 => j.gente[3].y = f,
+        38 => j.gente[3].ax = f,
+        39 => j.gente[3].ay = f,
+        40 => j.gente[3].crenca = v,
+        41 => j.gente[3].face = v,
+        42 => j.gente[3].laco = v,
+        43 => j.gente[3].modo = v,
+        44 => j.reparou[3] = v == 1,
+        45 => j.disse[3] = v,
+        46 => j.carga[3] = f,
+        47 => j.relogio = f,
+        48 => j.noite = f,
+        49 => j.boato_t = f,
+        50 => j.furtos = v,
+        51 => j.gato = v,
+        52 => j.boato = v,
+        53 => j.como_f = v,
+        54 => j.como_t = v,
+        55 => j.brinca = v,
+        56 => j.contou = v,
+        57 => j.martelo = v == 1,
+        58 => j.chave = v == 1,
+        59 => j.jantou = v == 1,
+        60 => j.portao = v == 1,
+        61 => j.fechadura = v == 1,
+        62 => j.trave = v == 1,
+        63 => j.segredo = v == 1,
+        64 => j.ensinou = v == 1,
+        65 => j.fole_pode = v == 1,
+        66 => j.devolveu = v == 1,
+        67 => j.mentiu = v == 1,
+        68 => j.vx[0] = f,
+        69 => j.vy[0] = f,
+        70 => j.vx[1] = f,
+        71 => j.vy[1] = f,
+        72 => j.t = f,
+        // O último número põe a partida de volta na praça.
+        1000 => {
+            for k in 0..4 { j.gente[k].t = 0.0 }
+            j.cam_x = std.f64.clamp(j.x - VISTA_L / 2.0, 0.0, 2048.0 - VISTA_L)
+            j.cam_y = std.f64.clamp(j.y - 50.0 - VISTA_A / 2.0, 0.0, 1152.0 - VISTA_A)
+            j.escuro = 1.0
+            muda(mut j, .Praca)
+        }
+        _ => {}
+    }
+}

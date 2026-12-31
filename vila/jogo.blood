@@ -17,6 +17,7 @@ pub struct Entrada {
     t_baixo: bool
     // 0 nada, 1 a 4 chama uma versão
     t_versao: i64
+    t_caderno: bool
     mx: f64
     my: f64
 }
@@ -36,6 +37,12 @@ pub struct Gente {
     costas: bool
     // quanto acredita na versão que guarda: 0 a 2
     crenca: i64
+    // 0 vê o boato, 1 vê a lembrança verdadeira
+    face: i64
+    // confiança, de -1 a 3
+    laco: i64
+    marca_t: f64
+    marca_d: i64
     ve: bool
     modo: i64
     t: f64
@@ -88,9 +95,47 @@ pub struct Jogo {
     gato: i64
     corda: i64
     corda_t: f64
+    // o portão tem fechadura e trave; abre quando as duas cedem
     portao: bool
-    como: i64
+    fechadura: bool
+    trave: bool
+    // fechadura: 0 ladra, 1 aprendiz, 2 chave. trave: 0 heroína, 1 menino, 2 guarda. 3 é a Justiceira nas duas
+    como_f: i64
+    como_t: i64
     tranca: f64
+    // o que ela percebeu em cada pessoa, olhando sem ser olhada
+    reparou: [bool; 4]
+    repara: f64
+    repara_quem: i64
+    // varais de rodinhas que tapam a vista
+    vx: [f64; 2]
+    vy: [f64; 2]
+    puxa: i64
+    puxa_dx: f64
+    puxa_dy: f64
+    // o fole: 0 parado, 1 a 6 batidas certas mais um
+    fole: i64
+    fole_pode: bool
+    fole_t: f64
+    fole_nota: i64
+    calor: f64
+    // esconde-esconde: 0 não, 1 o menino vai para a árvore, 2 valendo
+    brinca: i64
+    brinca_t: f64
+    brinca_k: i64
+    espia: bool
+    devolveu: bool
+    mentiu: bool
+    disse: [i64; 4]
+    contou: i64
+    pose: i64
+    pose_t: f64
+    pisada: i64
+    caderno: bool
+    tem_salvo: bool
+    achados: i64
+    novo_achado: bool
+    zoom: f64
     alerta: f64
     // 0 não há, 1 espera a noite, 2 voa, 3 chegou, 4 acabou sem chegar
     boato: i64
@@ -112,7 +157,7 @@ pub struct Jogo {
 }
 
 fn alguem(x: f64, y: f64, crenca: i64) -> Gente {
-    Gente { x: x, y: y, ax: x, ay: y, anda: 0.0, vira: false, costas: false, crenca: crenca, ve: false, modo: 0, t: 0.0 }
+    Gente { x: x, y: y, ax: x, ay: y, anda: 0.0, vira: false, costas: false, crenca: crenca, face: 0, laco: 0, marca_t: 0.0, marca_d: 0, ve: false, modo: 0, t: 0.0 }
 }
 
 pub fn novo() -> Jogo {
@@ -124,7 +169,12 @@ pub fn novo() -> Jogo {
         campo: [[], [], [], []], campo_alvo: [-1; 4], campo_t: 0.0,
         chamada: -1, chamada_t: 0.0, carga: [0.0; 4],
         relogio: 0.0, noite: 0.0, martelo: false, furtos: 0, chave: false, jantou: false, gato: 0, corda: 0, corda_t: 0.0,
-        portao: false, como: 0, tranca: 0.0, alerta: 0.0,
+        portao: false, fechadura: false, trave: false, como_f: 0, como_t: 0, tranca: 0.0,
+        reparou: [false; 4], repara: 0.0, repara_quem: -1,
+        vx: [640.0, 1230.0], vy: [770.0, 800.0], puxa: -1, puxa_dx: 0.0, puxa_dy: 0.0,
+        fole: 0, fole_pode: false, fole_t: 0.0, fole_nota: 0, calor: 0.0,
+        brinca: 0, brinca_t: 0.0, brinca_k: 0, espia: false, devolveu: false, mentiu: false, disse: [0; 4], contou: 0,
+        pose: -1, pose_t: 0.0, pisada: 0, caderno: false, tem_salvo: false, achados: 0, novo_achado: false, zoom: 1.0, alerta: 0.0,
         boato: 0, boato_x: 0.0, boato_y: 0.0, boato_t: 0.0, segredo: false,
         aviso: "", aviso_t: 0.0, quem_sou: 0, quem_t: 0.0, ensinou: false, escuro: 1.0, tremor: 0.0, clarao: 0.0, vozes: 0,
         sons: [],
@@ -167,14 +217,39 @@ pub fn acredita(mut j: Jogo, i: u64, d: i64) {
         j.sons.push("cresce")
         if agora == 2 {
             j.carga[i] = 1.0
-            avisa(mut j, "${versao(i.to_i64())} ganhou corpo. Aperte ${i + 1} para chamá-la.")
+            avisa(mut j, "${nome_face(i.to_i64(), j.gente[i].face)} ganhou corpo. Aperte ${i + 1} para chamá-la.")
         }
     }
     if agora < antes {
         j.sons.push("some")
         if j.chamada == i.to_i64() { j.chamada = -1 }
-        if agora == 0 { avisa(mut j, "${versao(i.to_i64())} se apagou.") }
+        if agora == 0 { avisa(mut j, "${nome_face(i.to_i64(), j.gente[i].face)} se apagou.") }
     }
+}
+
+/// Confiança não é o mesmo que crença: alguém pode ter certeza de que você é ladra e gostar de você.
+pub fn afeto(mut j: Jogo, i: u64, d: i64) {
+    let antes = j.gente[i].laco
+    j.gente[i].laco = std.num.clamp(antes + d, -1, 3)
+    if j.gente[i].laco == antes { return }
+    j.gente[i].marca_t = 3.0
+    j.gente[i].marca_d = d
+    j.sons.push(if d > 0 { "laco" } else { "magoa" })
+}
+
+/// A pessoa troca o boato pela lembrança verdadeira.
+pub fn lembra(mut j: Jogo, i: u64) {
+    j.gente[i].face = 1
+    j.gente[i].crenca = 2
+    j.carga[i] = 1.0
+    j.sons.push("lembra")
+    avisa(mut j, "Alguém se lembrou de verdade. Você também é: ${nome_face(i.to_i64(), 1)}.")
+    j.aviso_t = 6.0
+}
+
+pub fn posa(mut j: Jogo, p: i64, t: f64) {
+    j.pose = p
+    j.pose_t = t
 }
 
 pub fn passo(mut j: Jogo, e: Entrada, dt: f64) {
@@ -184,6 +259,21 @@ pub fn passo(mut j: Jogo, e: Entrada, dt: f64) {
     j.clarao = std.f64.max(0.0, j.clarao - dt)
     j.aviso_t = std.f64.max(0.0, j.aviso_t - dt)
     j.escuro = std.f64.max(0.0, j.escuro - dt)
+    j.pose_t = std.f64.max(0.0, j.pose_t - dt)
+    for i in 0..4 { j.gente[i].marca_t = std.f64.max(0.0, j.gente[i].marca_t - dt) }
+    let perto_alvo: f64 = if conversando(j) && j.cena != .Titulo && j.cena != .Fim { 1.22 } else if j.corda > 0 || j.fole > 0 { 1.3 } else { 1.0 }
+    j.zoom += (perto_alvo - j.zoom) * std.f64.min(1.0, dt * 3.2)
+    if e.t_caderno && (j.cena == .Praca || j.cena == .Casa) && !conversando(j) {
+        j.caderno = !j.caderno
+        j.sons.push("pagina")
+    }
+    if j.caderno {
+        if e.t_acao || e.t_clique {
+            j.caderno = false
+            j.sons.push("pagina")
+        }
+        return
+    }
     if j.falas.len() > 0 {
         passo_fala(mut j, e, dt)
         return
@@ -194,8 +284,27 @@ pub fn passo(mut j: Jogo, e: Entrada, dt: f64) {
     }
     match j.cena {
         .Titulo => {
-            if e.t_acao || e.t_clique {
+            let itens: i64 = if j.tem_salvo { 2 } else { 1 }
+            if (e.t_baixo || e.t_cima) && itens == 2 {
+                j.op = 1 - j.op
+                j.sons.push("vira")
+            }
+            let certo = e.t_acao
+            if e.t_clique {
+                certo = !j.tem_salvo
+                for k in 0..itens {
+                    let y = 420.0 + k.to_f64() * 56.0
+                    if e.mx > 760.0 && e.mx < 1060.0 && e.my > y && e.my < y + 46.0 {
+                        j.op = k
+                        certo = true
+                    }
+                }
+            }
+            if certo && j.tem_salvo && j.op == 0 {
+                j.sons.push("continua")
+            } else if certo {
                 j.sons.push("comeca")
+                j.sons.push("apaga")
                 muda(mut j, .Praca)
                 j.escuro = 1.0
                 abertura(mut j)
@@ -211,7 +320,11 @@ pub fn passo(mut j: Jogo, e: Entrada, dt: f64) {
         }
         .Casa => passo_casa(mut j, e, dt),
         .Fim => {
-            if j.cena_t > 3.0 && (e.t_acao || e.t_clique) { j = novo() }
+            if j.cena_t > 3.0 && (e.t_acao || e.t_clique) {
+                let a = j.achados
+                j = novo()
+                j.achados = a
+            }
         }
     }
 }

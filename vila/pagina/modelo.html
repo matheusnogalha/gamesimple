@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nos olhos dos outros: a primeira vila</title>
-<meta name="claude:search" content="Primeira vila jogável de Nos olhos dos outros. Uma moça volta depois de sete anos e o poder dela depende de quem está olhando: ladra para o ferreiro, heroína para o menino, filha para a viúva, ninguém para o guarda. Ação em tempo real, vista isométrica, três caminhos até o portão. Feito em Blood e compilado para WebAssembly.">
+<meta name="claude:search" content="Primeira vila jogável de Nos olhos dos outros. Uma moça volta depois de sete anos e o poder dela depende de quem está olhando: ladra para o ferreiro, heroína para o menino, filha para a viúva, ninguém para o guarda. Ação em tempo real, vista isométrica, relações que mudam e dez jeitos de passar pelo portão. Feito em Blood e compilado para WebAssembly.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@500;700&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
@@ -29,13 +29,15 @@ dt{font:700 21px Alegreya,Georgia,serif;color:#ffd98a}dd{margin:0}
 #bola{position:absolute;left:38px;top:38px;width:52px;height:52px;border-radius:50%;background:#ffd98a}
 #acoes{display:grid;grid-template-columns:repeat(4,44px);gap:8px;justify-items:center;align-items:center}
 #acoes button{width:44px;height:44px}#acoes .g{grid-column:span 2;width:84px;height:72px;border-radius:36px}
+#acoes .c{grid-column:span 4;width:176px;height:34px;border-radius:17px}
 #gira{display:none;margin:12px 0 0;color:#ffd98a}
 @media(pointer:coarse){#dedos{display:flex}}
 @media(pointer:coarse) and (orientation:portrait){#gira{display:block}}
+#dedos.capa{visibility:hidden}
 /* celular deitado: o jogo enche a altura e os controles ficam por cima dos cantos */
 @media(pointer:coarse) and (orientation:landscape) and (max-height:560px){
 main{padding:0}#palco{display:grid;place-items:center;background:#1a0f24}canvas{width:min(100vw,177.78vh);width:min(100vw,177.78dvh);border-radius:0}
-#dedos{position:absolute;left:0;right:0;top:calc(100vh - 152px);top:calc(100dvh - 152px);margin:0;padding:0 14px;pointer-events:none}
+#dedos{position:absolute;left:0;right:0;top:calc(100vh - 196px);top:calc(100dvh - 196px);margin:0;padding:0 14px;pointer-events:none}
 #dedos>*{pointer-events:auto;opacity:.72}nav,dl{padding:0 14px}}
 </style>
 </head>
@@ -46,12 +48,14 @@ main{padding:0}#palco{display:grid;place-items:center;background:#1a0f24}canvas{
     <button id="pausa" hidden>Pausado. Clique para voltar</button>
   </div>
   <p id="gira">Vire o celular de lado para ver o jogo maior.</p>
-  <div id="dedos"><div id="manche" aria-label="Andar"><div id="bola"></div></div><div id="acoes"><button data-b="128">1</button><button data-b="256">2</button><button data-b="512">3</button><button data-b="1024">4</button><button class="g" data-b="16">Correr</button><button class="g" data-b="32">Agir</button></div></div>
+  <div id="dedos" class="capa"><div id="manche" aria-label="Andar"><div id="bola"></div></div><div id="acoes"><button data-b="128">1</button><button data-b="256">2</button><button data-b="512">3</button><button data-b="1024">4</button><button class="g" data-b="16">Correr</button><button class="g" data-b="32">Agir</button><button class="c" data-b="2048">Caderno</button></div></div>
   <nav><button id="cheia">Tela cheia</button><button id="som" aria-pressed="true">Som ligado</button></nav>
   <dl>
     <div><dt>Andar</dt><dd>WASD ou setas. Segure Shift para correr.</dd></div>
     <div><dt>Agir</dt><dd>E, Espaço ou Enter. No portão, segure.</dd></div>
     <div><dt>Os olhares</dt><dd>O fio de luz mostra quem está vendo você. O poder só vale enquanto ele existir.</dd></div>
+    <div><dt>Reparar</dt><dd>Fique parado perto de alguém que não esteja olhando. O que você notar vira assunto.</dd></div>
+    <div><dt>Caderno</dt><dd>C mostra o que cada um pensa de você. O jogo guarda a partida sozinho.</dd></div>
     <div><dt>As versões</dt><dd>Quando alguém acredita muito, a versão ganha corpo. As teclas 1 a 4 chamam por alguns segundos.</dd></div>
   </dl>
 </main>
@@ -62,21 +66,67 @@ const tela = document.getElementById('jogo'), g = tela.getContext('2d'), E = 1.5
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const img = {}, FIGS = ARTE.figs, TROCAS = ARTE.trocas;
 const abre = (n, f) => { const i = img[n] = new Image(); i.src = f; return i.decode(); };
-const carrega = () => Promise.all([...['praca', 'casa', 'portao', 'figuras'].map(n => abre(n, n + '.webp')), ...Object.keys(ARTE.camadas).map(n => abre('c_' + n, `c_${n}.webp`)), ...Object.entries(TROCAS).map(([n, f]) => abre('t_' + n, f).catch(() => { delete img['t_' + n]; console.warn('Imagem trocada não abriu: ' + f); }))]);
+const carrega = () => Promise.all([...['praca', 'casa', 'capa', 'portao', 'figuras'].map(n => abre(n, n + '.webp')), ...Object.keys(ARTE.camadas).map(n => abre('c_' + n, `c_${n}.webp`)), ...Object.entries(TROCAS).map(([n, f]) => abre('t_' + n, f).catch(() => { delete img['t_' + n]; console.warn('Imagem trocada não abriu: ' + f); }))]);
 const fonte = t => t >= 30 ? `700 ${t * E}px Alegreya,Georgia,serif` : `${t >= 22 ? 500 : 700} ${t * E}px "Alegreya Sans","Segoe UI",sans-serif`;
 const lados = { l: 'left', c: 'center', r: 'right' }, cores = ['#b9a3ff', '#ffd06a', '#ff9db0', '#a9c8e8'];
+const cinzas = { faisca: '#ffc46a', po: '#c9a9b4', luz: '#ffe9b8', coracao: '#ff8fa6', cinza: '#9a8aa8', palha: '#ffd98a', fumaca: '#8d7396' };
+// Ícones do jogo, desenhados em SVG numa caixa de 24 por 24: [caminho, cor, só contorno]
+const ICONES = {
+  olho: [['M1 12C5 5 19 5 23 12 19 19 5 19 1 12Z', '#2a1530', 2.4], ['M1 12C5 5 19 5 23 12 19 19 5 19 1 12Z', '#fff1e2'], ['M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z', '#7a3a6a'], ['M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', '#1a0f24']],
+  coracao: [['M12 21C2 14 1 9 3.5 5.8 6 3 10 3.6 12 7c2-3.4 6-4 8.500-1.200C23 9 22 14 12 21Z', '#e8506a'], ['M6 7.500c1-1.500 2.500-1.800 3.600-1.200', '#ffc1cc', 1.6]],
+  vazio: [['M12 21C2 14 1 9 3.5 5.8 6 3 10 3.6 12 7c2-3.4 6-4 8.500-1.200C23 9 22 14 12 21Z', '#a88a98', 1.8]],
+  feito: [['M3 3h18v18H3Z', '#ffd98a'], ['M7 12.500l3.500 3.500L17.500 8', '#2a1530', 3]],
+  falta: [['M3 3h18v18H3Z', '#d8c0d4', 2]],
+  cadeado: [['M7 11V8a5 5 0 0 1 10 0v3', '#4a3a44', 3.4], ['M7 11V8a5 5 0 0 1 10 0v3', '#b9a6b0', 1.6], ['M4 10.500h16v12H4Z', '#33242f'], ['M5.200 11.700h13.600v9.600H5.200Z', '#8a6a4a'], ['M12 14.200a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400ZM11.200 16.500h1.600v3.300h-1.600Z', '#1a0f24']],
+};
+for (const k in ICONES) ICONES[k] = ICONES[k].map(([d, c, t]) => [new Path2D(d), c, t]);
+function icone(n, x, y, h) { g.save(); g.translate((x - h / 2) * E, (y - h / 2) * E); g.scale(h * E / 24, h * E / 24); g.lineCap = g.lineJoin = 'round'; for (const [p, c, t] of ICONES[n] || []) if (t) { g.strokeStyle = c; g.lineWidth = t; g.stroke(p); } else { g.fillStyle = c; g.fill(p); } g.restore(); }
 const sorteio = (a, b) => a + Math.random() * (b - a);
 // Pontos de luz de cada cena: x, y, raio, cor, força de dia
-const LUZES = { praca: [[128, 392, 330, '#ff8a3a', .5], [470, 200, 190, '#ffc46a', .25], [305, 20, 70, '#ffc46a', .1], [312, 190, 60, '#ffc46a', .1], [1990, 545, 150, '#ffd08a', .25], [1890, 140, 60, '#ffc46a', .1]], casa: [[1800, 300, 220, '#ffc46a', .5], [430, 640, 150, '#ffb45a', .12]] };
+const LUZES = { praca: [[128, 392, 330, '#ff8a3a', .5], [470, 200, 190, '#ffc46a', .25], [305, 20, 70, '#ffc46a', .1], [312, 190, 60, '#ffc46a', .1], [1990, 545, 150, '#ffd08a', .25], [1890, 140, 60, '#ffc46a', .1]], casa: [[1800, 300, 220, '#ffc46a', .5], [430, 640, 150, '#ffb45a', .12]], capa: [] };
 const folhas = Array.from({ length: 34 }, () => [sorteio(0, 2048), sorteio(0, 1152), sorteio(14, 34), sorteio(0, 6.28), sorteio(2.5, 5)]);
 
-let cam = [0, 0], cena = 'praca', noite = 0, fuga = 0;
+// Partículas vivem em coordenadas do mundo: x, y, vx, vy, vida, duração, tipo, tamanho
+const graos = [];
+function solta(tipo, x, y) {
+  if (calmo || graos.length > 260) return;
+  const n = { faisca: 16, po: Math.random() < .3 ? 1 : 0, coracao: 7, cinza: 7, luz: 20, palha: 10 }[tipo] ?? 0;
+  for (let i = 0; i < n; i++) { const a = sorteio(0, 6.28), v = tipo === 'faisca' ? sorteio(60, 190) : tipo === 'po' ? 8 : sorteio(12, 46);
+    graos.push([x + sorteio(-8, 8), y + sorteio(-4, 4), Math.cos(a) * v, Math.sin(a) * v * .7 - (tipo === 'po' ? 8 : 40), 0, tipo === 'faisca' ? sorteio(.3, .8) : sorteio(.7, 1.6), tipo, tipo === 'po' ? sorteio(4, 8) : sorteio(1.4, 3)]); }
+}
+const CHAMINES = [[49, 826], [1697, 920], [160, 150]], voo = Array.from({ length: 9 }, (_, i) => [i * 34 + sorteio(-9, 9), Math.abs(i - 4) * 13 + sorteio(-6, 6), sorteio(0, 6)]);
+const lumes = Array.from({ length: 26 }, () => [sorteio(100, 1950), sorteio(420, 1080), sorteio(0, 6.28), sorteio(.4, 1.1)]);
+let relogio = 0;
+function vida(agora) {
+  const dt = Math.min(.05, Math.max(0, (agora - relogio) / 1000)); relogio = agora; if (calmo) return;
+  const t = agora / 1000;
+  if (cena === 'praca') {
+    if (Math.random() < dt * 7) { const [x, y] = CHAMINES[Math.random() * 3 | 0]; graos.push([x + sorteio(-6, 6), y, sorteio(5, 14), -26, 0, 5, 'fumaca', sorteio(7, 12)]); }
+    if (noite < .6) { g.strokeStyle = '#2a1530'; g.lineCap = 'round'; const bx = (t * 27) % 2900 - 400 - cam[0], by = 120 + Math.sin(t * .2) * 24 - cam[1]; g.lineWidth = 1.7 * E; for (const [x, y, f] of voo) { const a = Math.sin(t * 7 + f) * 3.4, px = bx - x, py = by + y; g.beginPath(); g.moveTo((px - 7) * E, (py - a) * E); g.quadraticCurveTo((px - 3) * E, (py - 3) * E, px * E, py * E); g.quadraticCurveTo((px + 3) * E, (py - 3) * E, (px + 7) * E, (py - a) * E); g.stroke(); } }
+    if (noite > .3) { g.globalCompositeOperation = 'lighter'; for (const [x, y, f, v] of lumes) { const l = Math.max(0, Math.sin(t * v + f)) * noite; if (l > .05) brilho(x - cam[0] + Math.sin(t * v * .7 + f) * 26, y - cam[1] + Math.cos(t * v + f) * 15, 9, '#d8ff9a', l * .8); } g.globalCompositeOperation = 'source-over'; }
+  }
+  for (let i = graos.length; i--;) {
+    const p = graos[i]; p[4] += dt; if (p[4] > p[5]) { graos.splice(i, 1); continue; }
+    p[0] += p[2] * dt; p[1] += p[3] * dt; if (p[6] === 'faisca') p[3] += 320 * dt; else if (p[6] !== 'fumaca') p[3] *= 1 - dt;
+    const k = 1 - p[4] / p[5], x = (p[0] - cam[0]) * E, y = (p[1] - cam[1]) * E;
+    if (p[6] === 'coracao') { g.globalAlpha = k; icone('coracao', x / E, y / E, p[7] * 4.5); }
+    else if (p[6] === 'fumaca') { g.globalAlpha = k * .2 * Math.min(1, p[4] * 2); g.fillStyle = cinzas.fumaca; g.beginPath(); g.arc(x, y, (p[7] + p[4] * 8) * E, 0, 7); g.fill(); }
+    else { g.globalAlpha = p[6] === 'po' ? k * .3 : k; g.fillStyle = cinzas[p[6]]; g.beginPath(); g.arc(x, y, p[7] * E * (p[6] === 'po' ? 1.6 - k * .6 : 1), 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  }
+}
+
+let cam = [0, 0], cena = 'capa', noite = 0, fuga = 0;
 /** Desenha uma figura da folha, ou a imagem solta que entrou no lugar dela. Os pés ficam em (x, y). */
-function peca(nome, x, y, esc, vira) {
+function peca(nome, x, y, esc, vira, respira) {
   const q = FIGS[nome]; if (!q) return;
   const w = q[2] / N * esc, h = q[3] / N * esc, m = q[4] / N * esc, t = img['t_' + nome];
   g.save(); g.translate(x * E, y * E); if (vira) g.scale(-1, 1);
-  if (t) { const lw = h * t.naturalWidth / t.naturalHeight; g.drawImage(t, -lw * m / w * E, -h * E, lw * E, h * E); } else g.drawImage(img.figuras, q[0], q[1], q[2], q[3], -m * E, -h * E, w * E, h * E);
+  if (respira && !calmo) { const s = Math.sin(relogio / 640 + x * .01) * .009; g.scale(1 - s * .5, 1 + s); }
+  if (nome.startsWith('varal') && !t && !calmo) {
+    // O pano balança: a peça é desenhada em faixas, e só o miolo do tecido se mexe.
+    for (let i = 0; i < 26; i++) { const f = i / 26, d = Math.sin(relogio / 700 + f * 3.4 + q[0]) * 2.6 * Math.sin(Math.min(1, f * 1.25) * 3.14); g.drawImage(img.figuras, q[0], q[1] + q[3] * f, q[2], q[3] / 26 + .6, -m * E + (f > .06 && f < .8 ? d * E * .35 : 0), (-h + h * f) * E, w * E, h / 26 * E + 1); }
+  } else if (t) { const lw = h * t.naturalWidth / t.naturalHeight; g.drawImage(t, -lw * m / w * E, -h * E, lw * E, h * E); } else g.drawImage(img.figuras, q[0], q[1], q[2], q[3], -m * E, -h * E, w * E, h * E);
   g.restore();
 }
 function brilho(x, y, r, cor, f) { const c = g.createRadialGradient(x * E, y * E, 0, x * E, y * E, r * E); const h = Math.round(Math.min(1, f) * 255).toString(16).padStart(2, '0'); c.addColorStop(0, cor + h); c.addColorStop(1, cor + '00'); g.fillStyle = c; g.fillRect((x - r) * E, (y - r) * E, r * 2 * E, r * 2 * E); }
@@ -90,22 +140,29 @@ function medalha(a, agora) {
   if (+a[6]) { g.strokeStyle = '#ffd98a'; g.lineWidth = 3 * E; g.beginPath(); g.arc(x * E, y * E, (r + 5) * E, -1.57, -1.57 + a[6] / 100 * 6.283); g.stroke(); }
   g.restore();
 }
+const toque = matchMedia('(pointer: coarse)').matches; let aberto = false;
+function fundo() { g.drawImage(img[cena], cam[0], cam[1], L, A, 0, 0, L * E, A * E); if (aberto && cena === 'praca') g.drawImage(img.portao, (ARTE.portao[0] - cam[0]) * E, (ARTE.portao[1] - cam[1]) * E, img.portao.width * E, img.portao.height * E); }
 function pinta(linhas, agora) {
-  let sx = 0, sy = 0; const k = linhas.find(l => l[0] === 'K' && l[1] === ' ');
+  let zoom = false; let sx = 0, sy = 0; const k = linhas.find(l => l[0] === 'K' && l[1] === ' ');
   if (k && !calmo) { const f = +k.slice(2); sx = sorteio(-f, f) * E; sy = sorteio(-f, f) * E; }
   g.setTransform(1, 0, 0, 1, sx, sy); g.textBaseline = 'top'; g.imageSmoothingQuality = 'high';
   for (const l of linhas) {
     const a = l.split(' ');
     switch (a[0]) {
       case 'V': {
-        cena = a[1]; cam = [a[2] / 10, a[3] / 10]; noite = a[4] / 100; fuga = +a[6];
-        g.drawImage(img[cena], cam[0], cam[1], L, A, 0, 0, L * E, A * E);
-        if (a[5] === '1' && cena === 'praca') g.drawImage(img.portao, (ARTE.portao[0] - cam[0]) * E, (ARTE.portao[1] - cam[1]) * E, img.portao.width * E, img.portao.height * E);
+        if (cena !== a[1]) document.getElementById('dedos').classList.toggle('capa', a[1] === 'capa'); cena = a[1]; cam = [a[2] / 10, a[3] / 10]; noite = a[4] / 100; fuga = +a[6];
+        if (cena === 'capa') { g.drawImage(img.capa, cam[0], cam[1], 1736, 976.5, 0, 0, L * E, A * E); break; }
+        aberto = a[5] === '1'; fundo();
         break;
       }
+      case 'G': zoom = true; g.save(); g.translate(a[2] * E, a[3] * E); g.scale(a[1] / 100, a[1] / 100); g.translate(-a[2] * E, -a[3] * E); fundo(); break;
+      case 'g': if (zoom) { g.restore(); zoom = false; } break;
+      case 'X': solta(a[1], +a[2] + cam[0], +a[3] + cam[1]); break;
+      case 'I': icone(a[1], +a[2], +a[3], +a[4]); break;
+      case 'R': { const [, n, x, y, r, cor] = a, q = FIGS[n], w = r * 2.12, h = w * q[3] / q[2]; g.save(); g.fillStyle = '#4a2c50'; g.beginPath(); g.arc(x * E, y * E, r * E, 0, 7); g.fill(); g.clip(); g.drawImage(img.figuras, q[0], q[1], q[2], q[3], (x - w / 2) * E, (y - h * .47) * E, w * E, h * E); g.restore(); g.lineWidth = 3 * E; g.strokeStyle = cor; g.beginPath(); g.arc(x * E, y * E, r * E, 0, 7); g.stroke(); break; }
       case 'Z': g.fillStyle = '#1a0a2260'; g.beginPath(); g.ellipse(a[1] / 10 * E, a[2] / 10 * E, a[3] * E, a[3] * .42 * E, 0, 0, 7); g.fill(); break;
-      case 'S': g.globalAlpha = a[6] / 100; if (a[1][0] === 'v' && a[1].length === 2) { g.shadowColor = cores[a[1][1]]; g.shadowBlur = 22; } peca(a[1], a[2] / 10, a[3] / 10, a[4] / 100, a[5] === '1'); g.shadowBlur = 0; g.globalAlpha = 1; break;
-      case 'O': { const c = ARTE.camadas[a[1]], i = img['c_' + a[1]]; if (c) g.drawImage(i, (c[0] - cam[0]) * E, (c[1] - cam[1]) * E, i.width * E, i.height * E); break; }
+      case 'S': g.globalAlpha = a[6] / 100; if (a[1][0] === 'v' && a[1].length === 2) { g.shadowColor = cores[a[1][1]]; g.shadowBlur = 22; } peca(a[1], a[2] / 10, a[3] / 10, a[4] / 100, a[5] === '1', a[7] === '1'); g.shadowBlur = 0; g.globalAlpha = 1; break;
+      case 'O': { const c = ARTE.camadas[a[1]], i = img['c_' + a[1]]; if (c && a[1] === 'arvore' && !calmo) { const n = 40, H = i.height; for (let f = 0; f < n; f++) { const d = Math.sin(agora / 900 + f * .16) * 1.5 * (1 - f / n); g.drawImage(i, 0, H * f / n, i.width, H / n, (c[0] - cam[0] + d) * E, (c[1] - cam[1] + H * f / n) * E, i.width * E, H / n * E + 1); } } else if (c) g.drawImage(i, (c[0] - cam[0]) * E, (c[1] - cam[1]) * E, i.width * E, i.height * E); break; }
       case 'F': {
         const [x1, y1, x2, y2] = a.slice(1, 5).map(v => v / 10 * E), cor = cores[a[5]], f = +a[6], my = Math.min(y1, y2) - 26 * E;
         g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = cor; g.lineCap = 'round';
@@ -120,7 +177,7 @@ function pinta(linhas, agora) {
         for (const [x, y, r, c, dia] of LUZES[cena]) { const px = x - cam[0], py = y - cam[1]; if (px < -r || px > L + r || py < -r || py > A + r) continue; brilho(px, py, r * (1 + (calmo ? 0 : Math.sin(agora / 130 + x) * .015 + Math.sin(agora / 310) * .02)), c, dia * .55 + f * .34); }
         g.globalCompositeOperation = 'source-over';
         for (const p of folhas) { const t = calmo ? 0 : agora / 1000, x = (((p[0] - t * p[2] * 1.4) % 2048) + 2048) % 2048 - cam[0] + Math.sin(t + p[3]) * 14, y = (p[1] + t * p[2]) % 1152 - cam[1]; if (x < 0 || x > L || y < 0 || y > A) continue; g.save(); g.translate(x * E, y * E); g.rotate(t * 1.3 + p[3]); g.fillStyle = noite > .5 || cena === 'casa' ? '#8a2c38' : '#c5433a'; g.beginPath(); g.ellipse(0, 0, p[4] * E, p[4] * E * .45 * (1.2 + Math.sin(t * 2 + p[3])), 0, 0, 7); g.fill(); g.restore(); }
-        break;
+        vida(agora); break;
       }
       case 'J': { g.save(); g.translate(a[1] * E, a[2] * E); g.rotate(-.6); g.fillStyle = '#7a4a30'; g.fillRect(-2 * E, -4 * E, 4 * E, 26 * E); g.fillStyle = '#c9c2d0'; g.fillRect(-10 * E, -10 * E, 20 * E, 10 * E); g.fillStyle = '#8d8599'; g.fillRect(-10 * E, -4 * E, 20 * E, 4 * E); g.restore(); break; }
       case 'M': medalha(a, agora); break;
@@ -129,7 +186,7 @@ function pinta(linhas, agora) {
       case 'C': g.fillStyle = a[4]; g.beginPath(); g.arc(a[1] * E, a[2] * E, a[3] * E, 0, 7); g.fill(); break;
       case 'A': g.lineWidth = 5 * E; g.lineCap = 'round'; g.strokeStyle = '#1a0f24bb'; g.beginPath(); g.arc(a[1] * E, a[2] * E, a[3] * E, 0, 7); g.stroke(); g.strokeStyle = a[5]; g.beginPath(); g.arc(a[1] * E, a[2] * E, a[3] * E, -1.57, -1.57 + a[4] / 100 * 6.283); g.stroke(); break;
       case 'H': g.globalCompositeOperation = 'lighter'; brilho(+a[1], +a[2], +a[3], a[4], .55); g.globalCompositeOperation = 'source-over'; break;
-      case 'T': g.font = fonte(+a[1]); g.textAlign = lados[a[2]]; g.fillStyle = a[3]; if (a[3] !== '#2a1530') { g.shadowColor = '#1a0f24'; g.shadowBlur = 9; g.shadowOffsetY = 2; } g.fillText(a.slice(6).join(' '), a[4] * E, a[5] * E); g.shadowBlur = g.shadowOffsetY = 0; g.shadowColor = 'transparent'; break;
+      case 'T': if (toque) a.splice(6, a.length, ...a.slice(6).join(' ').replace(/^C  Caderno$/, '').replace(/^WASD anda.*/, 'Toque na tela para escolher').replace(/^E  /, 'Agir: ').replace(/^Segure E  /, 'Segure Agir: ').replace(/^(Aperte|Segure) E /, '$1 Agir ').replace('Aperte E ', 'Aperte Agir ').split(' ')); g.font = fonte(+a[1]); g.textAlign = lados[a[2]]; g.fillStyle = a[3]; if (!['#2a1530', '#8a2c38', '#7a4a5e'].includes(a[3])) { g.shadowColor = '#1a0f24'; g.shadowBlur = 9; g.shadowOffsetY = 2; } g.fillText(a.slice(6).join(' '), a[4] * E, a[5] * E); g.shadowBlur = g.shadowOffsetY = 0; g.shadowColor = 'transparent'; break;
       case 'U': escreve(+a[1], +a[2], a[3], +a[4], +a[5], +a[6], a.slice(7)); break;
       case 'D': g.globalAlpha = Math.min(1, a[1] / 100); g.fillStyle = a[2]; g.fillRect(-60, -60, L * E + 120, A * E + 120); g.globalAlpha = 1; break;
       case 'E': toca(a[1]); break;
@@ -151,11 +208,36 @@ const sons = {
   baque: () => { ruido(.25, .4, 260); nota(80, .25, 'sine', .25, 0, 40); }, tranca: () => { ruido(.05, .25, 3200); nota(1400, .05, 'square', .02); }, abre: () => { ruido(1, .25, 700); nota(120, 1.2, 'sawtooth', .04, 0, 190, .2); nota(523, 1.4, 'sine', .07, .5); }, quebra: () => { ruido(1, .6, 900); nota(70, .7, 'square', .12, 0, 30); [900, 1330, 1710].forEach((f, i) => nota(f, 1.6, 'sine', .04, i * .05)); },
   sino: () => { for (const q of [0, 1.7]) { nota(220, 4, 'sine', .2, q); nota(523, 3, 'sine', .07, q); nota(660, 2, 'sine', .05, q); } }, pega: () => { ruido(.2, .12, 4000); nota(880, .4, 'sine', .07); }, passagem: () => [220, 330, 440].forEach((f, i) => nota(f, 3, 'sine', .07, i * .3, f, .4)), puxa: () => { ruido(.18, .2, 900); nota(220, .16, 'triangle', .08, 0, 280); }, gato: () => nota(620, .5, 'triangle', .08, 0, 440, .08), chave: () => [1568, 2093, 2637].forEach((f, i) => nota(f, .5, 'sine', .04, i * .07)), bate: () => [0, .28, .56, 1.1].forEach(q => { nota(130, .12, 'sine', .3, q, 70); ruido(.05, .2, 700); }),
 };
-const toca = s => { if (audio && !mudo) sons[s]?.(); };
+// Gravações livres baixadas da internet; origem e licença em som/CREDITOS.md. Sem elas, valem os sons sintetizados acima.
+// evento: [[arquivos possíveis], volume, afinação, atraso]...; com '+', o som sintetizado toca junto.
+const passos = [0, 1, 2, 3, 4, 5].map(i => 'passo' + i), marteladas = [0, 1, 2, 3].map(i => 'martelo' + i);
+const GRAVADOS = {
+  passo: [[passos, .16, .92]], corre: [[passos, .3, 1.08]], bigorna: [[marteladas, .34, .72]], surdo: [[['surdo'], .4, .8]], pagina: [[['folha'], .4, 1]], pano: [[['pano0', 'pano1'], .5, .9]], fole: [[['sopro'], .3, .75]],
+  madeira: [[['range0', 'range1'], .42, .7]], trave: [[['trave'], .8, .62], [['surdo'], .6, .5, .12]], tranca: [[['clique', 'trinco'], .32, .9]], abre: [[['cadeado'], .8, .85]], portao: [[['portao0'], .7, .6], [['portao1'], .6, .55, .25], '+'], quebra: [[['quebra'], .9, .8], [['sucata'], .7, .7, .1], '+'],
+  chave: [[['chaves'], .5, 1]], pega: [[['couro'], .5, 1], '+'], furto: [[['couro'], .6, 1.1], [['trinco'], .2, .7, .1]], baque: [[['tombo'], .8, .8]], sino: [[['sino'], .5, .42], [['sino'], .5, .42, 2.1]], bate: [[['bate'], .7, .9], [['bate'], .7, .92, .3], [['bate'], .8, .88, .6]], puxa: [[['corda0', 'corda1'], .5, .9]], gato: [[['miau'], .5, 1.05]], vira: [[['clique'], .1, 1.5]],
+};
+Object.assign(sons, {
+  laco: () => [523, 784].forEach((f, i) => nota(f, 1.1, 'sine', .05, i * .12)), magoa: () => [392, 311].forEach((f, i) => nota(f, 1, 'triangle', .05, i * .18)), lembra: () => [392, 494, 587, 784, 988].forEach((f, i) => nota(f, 2.2, 'sine', .055, i * .17)), repara: () => { nota(1175, .9, 'sine', .04); nota(1568, 1.1, 'sine', .025, .09); }, conta: () => nota(660, .09, 'triangle', .05), espia: () => nota(494, .3, 'triangle', .08, 0, 740), continua: () => [392, 523, 659].forEach((f, i) => nota(f, 1.8, 'sine', .06, i * .12)), fim: () => [262, 330, 392, 523, 659].forEach((f, i) => nota(f, 3.4, 'sine', .06, i * .24)),
+});
+const fitas = {}, lacos = {};
+function grava(nome, vol, tom, atraso = 0) { const b = fitas[nome]; if (!b) return false; const o = audio.createBufferSource(), v = audio.createGain(); o.buffer = b; o.playbackRate.value = tom * sorteio(.95, 1.05); v.gain.value = vol; o.connect(v).connect(saida); o.start(audio.currentTime + atraso); return true; }
+const toca = s => { if (!audio || mudo) return; let foi = false; for (const c of GRAVADOS[s] || []) if (c !== '+') foi = grava(c[0][Math.random() * c[0].length | 0], c[1], c[2], c[3]) || foi; if (!foi || GRAVADOS[s].includes('+')) sons[s]?.(); };
+async function enche() {
+  const nomes = [...passos, ...marteladas, 'surdo', 'folha', 'pano0', 'pano1', 'sopro', 'range0', 'range1', 'trave', 'clique', 'trinco', 'cadeado', 'portao0', 'portao1', 'quebra', 'sucata', 'chaves', 'couro', 'tombo', 'sino', 'bate', 'corda0', 'corda1', 'miau', 'passaros', 'grilos', 'fogo', 'musica'];
+  await Promise.all(nomes.map(async n => { try { const r = await fetch(`som/${n}.mp3`); if (!r.ok) throw r.status; fitas[n] = await audio.decodeAudioData(await r.arrayBuffer()); } catch (e) { console.warn('Som não abriu: ' + n); } }));
+  for (const n of ['passaros', 'grilos', 'fogo', 'musica']) { const b = fitas[n]; if (!b) continue; const o = audio.createBufferSource(), v = audio.createGain(); o.buffer = b; o.loop = true; o.loopStart = .06; o.loopEnd = b.duration - .06; v.gain.value = 0; o.connect(v).connect(saida); o.start(0, .06); lacos[n] = v; }
+}
+// O ambiente acompanha a hora, o lugar e a distância da forja.
+setInterval(() => {
+  if (!audio) return;
+  const cala = mudo || pausado, fogo = cena === 'praca' ? Math.max(0, 1 - Math.hypot(cam[0] + 560 - 260, cam[1] + 315 - 420) / 900) : 0;
+  const q = { passaros: cena === 'capa' ? .3 : cena === 'praca' ? .34 * (1 - noite) : .05, grilos: cena === 'praca' ? .2 * noite : cena === 'casa' ? .16 : 0, fogo: .5 * fogo, musica: fuga ? .12 : cena === 'casa' ? .5 : .36 };
+  for (const n in lacos) lacos[n].gain.setTargetAtTime(cala ? 0 : q[n], audio.currentTime, .8);
+}, 250);
 // Um tema curto em ré menor. De noite ele fica mais ralo; na fuga ganha pulso.
 const acordes = [[147, 220, 262, 349], [117, 175, 233, 294], [131, 196, 262, 330], [110, 165, 220, 262]], tema = [3, -1, 2, 1, -1, 2, -1, -1, 3, -1, 1, 2, -1, 0, -1, -1]; let passo = 0, vez = 0;
 setInterval(() => {
-  if (!audio || mudo || pausado || audio.state !== 'running') return;
+  if (!audio || mudo || pausado || audio.state !== 'running' || (fitas.musica && !fuga)) return;
   if (vez < audio.currentTime) vez = audio.currentTime + .05;
   while (vez < audio.currentTime + .5) {
     const q = vez - audio.currentTime, c = acordes[(passo >> 4) % 4], b = passo % 16, n = tema[(b + (passo >> 6) * 5) % 16], so = cena === 'casa';
@@ -167,14 +249,15 @@ setInterval(() => {
 }, 150);
 
 // ── entrada ──
-const mapa = { KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8, ShiftLeft: 16, ShiftRight: 16, KeyE: 32, Space: 32, Enter: 32, NumpadEnter: 32, KeyX: 32, Digit1: 128, Digit2: 256, Digit3: 512, Digit4: 1024, Numpad1: 128, Numpad2: 256, Numpad3: 512, Numpad4: 1024 };
+const mapa = { KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8, ShiftLeft: 16, ShiftRight: 16, KeyE: 32, Space: 32, Enter: 32, NumpadEnter: 32, KeyX: 32, KeyC: 2048, Tab: 2048, Digit1: 128, Digit2: 256, Digit3: 512, Digit4: 1024, Numpad1: 128, Numpad2: 256, Numpad3: 512, Numpad4: 1024 };
 const teclas = new Set(), dedos = new Set(); let toques = 0, mx = 0, my = 0, pausado = false, rodou = false, manche = 0;
 const pausa = document.getElementById('pausa');
-const acorda = () => { if (!audio) { audio = new (window.AudioContext || webkitAudioContext)(); saida = audio.createDynamicsCompressor(); saida.connect(audio.destination); } audio.resume?.(); };
+const acorda = () => { if (!audio) { audio = new (window.AudioContext || webkitAudioContext)(); saida = audio.createDynamicsCompressor(); saida.connect(audio.destination); enche(); } audio.resume?.(); };
 const para = v => { pausado = v; pausa.hidden = !v; if (v) { teclas.clear(); dedos.clear(); manche = 0; } else tela.focus({ preventScroll: true }); };
 addEventListener('keydown', e => {
   if (e.target.closest?.('button') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyP' && !e.repeat) { para(!pausado); return; }
+  if (e.code === 'Tab' && document.activeElement !== tela) return;
   const m = mapa[e.code]; if (!m) return;
   e.preventDefault(); acorda(); teclas.add(e.code); if (!e.repeat) toques |= m;
 });
@@ -199,6 +282,21 @@ avisa('A vila está acordando...');
   const [{ instance: { exports: b } }] = await Promise.all([WebAssembly.instantiate(bytes, {}), carrega(), document.fonts?.ready]);
   b.__wasm_call_ctors?.();
   const buf = b.blood_alloc(CAP, 16) >>> 0, jogo = b.vila_novo();
+  // A partida fica guardada no navegador. Se ele não deixar, o jogo segue sem guardar.
+  const cofre = { le: k => { try { return localStorage.getItem('vila.' + k); } catch { return null; } }, poe: (k, v) => { try { v === null ? localStorage.removeItem('vila.' + k) : localStorage.setItem('vila.' + k, v); } catch {} } };
+  const VERSAO = '2', salvo = () => { const v = cofre.le('partida'); return v?.startsWith(VERSAO + ' ') ? v.trim().split(' ').map(Number) : null; };
+  const guarda = () => { const n = b.vila_guarda(jogo, buf, CAP) >>> 0; if (n) cofre.poe('partida', le.decode(new Uint8Array(b.memory.buffer, buf, n))); };
+  const marca = () => b.vila_marca(jogo, salvo() ? 1 : 0, +(cofre.le('caminhos') || 0));
+  marca(); let proxima = 0;
+  const cuida = linhas => {
+    for (const l of linhas) if (l[0] === 'E' && l[1] === ' ') { const e = l.slice(2);
+      if (e === 'apaga') cofre.poe('partida', null);
+      if (e === 'continua') { const v = salvo(); if (v) { for (let i = 1; i < v.length; i++) b.vila_repoe(jogo, i, v[i]); b.vila_repoe(jogo, 1000, 0); } }
+      if (e === 'fim') cofre.poe('partida', null); }
+      else if (l.startsWith('W ')) cofre.poe('caminhos', l.slice(2));
+    if (antes > proxima) { proxima = antes + 4000; guarda(); }
+  };
+  addEventListener('pagehide', guarda);
   let antes = performance.now(), antesBits = 0;
   const quadro = agora => {
     const ms = Math.min(34, Math.max(0, Math.round(agora - antes)));
@@ -210,7 +308,8 @@ avisa('A vila está acordando...');
       if (bits & 96) rodou = true;
       try {
         const n = b.vila_quadro(jogo, ms, bits, Math.round(mx), Math.round(my), buf, CAP) >>> 0;
-        pinta(le.decode(new Uint8Array(b.memory.buffer, buf, n)).split('\n'), agora);
+        const linhas = le.decode(new Uint8Array(b.memory.buffer, buf, n)).split('\n');
+        pinta(linhas, agora); cuida(linhas);
       } catch (erro) { console.error(erro); avisa('O jogo parou por um erro. Recarregue a página para recomeçar.'); return; }
     } else if (pausado) antes = agora;
     requestAnimationFrame(quadro);

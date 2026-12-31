@@ -51,30 +51,102 @@ test "o ferreiro de costas não vê" {
     assert ve_moca(j, FERREIRO)
 }
 
-test "sem versão nem chave o portão não abre" {
+/// No portão, com o guarda longe.
+fn no_portao() -> Jogo {
     let j = na_praca()
-    poe(mut j, 1650.0, 575.0)
-    j.gente[GUARDA].modo = 9
-    anda(mut j, Entrada { segura: true, ..parada() }, 300)
-    assert !j.portao
-}
-
-test "com a chave o portão abre se o guarda está longe" {
-    let j = na_praca()
-    poe(mut j, 1650.0, 575.0)
-    j.chave = true
+    poe(mut j, 1640.0, 575.0)
     j.gente[GUARDA].modo = 9
     j.gente[GUARDA].x = 700.0
-    anda(mut j, Entrada { segura: true, ..parada() }, 160)
-    assert j.portao && j.como == 2
+    j
 }
 
-test "a fechadura acorda o guarda que está perto" {
-    let j = na_praca()
-    poe(mut j, 1650.0, 575.0)
+fn segura() -> Entrada { Entrada { segura: true, ..parada() } }
+
+test "sem versão nem chave o portão não abre" {
+    let j = no_portao()
+    anda(mut j, segura(), 300)
+    assert !j.fechadura && !j.trave && !j.portao
+}
+
+test "a chave abre só a fechadura; o portão ainda tem a trave" {
+    let j = no_portao()
     j.chave = true
-    anda(mut j, Entrada { segura: true, ..parada() }, 160)
-    assert !j.portao
+    anda(mut j, segura(), 160)
+    assert j.fechadura && j.como_f == 2
+    assert !j.trave && !j.portao
+}
+
+test "a chave range e acorda o guarda que está perto" {
+    let j = no_portao()
+    j.chave = true
+    j.gente[GUARDA].modo = 0
+    j.gente[GUARDA].x = POSTO_X
+    j.gente[GUARDA].t = -100.0
+    anda(mut j, segura(), 160)
+    assert !j.fechadura
+    // Ele acorda, chega e leva ela de volta ao poço.
+    assert j.x < 900.0 && !j.portao
+}
+
+test "o guarda que se lembra não se assusta com a chave" {
+    let j = no_portao()
+    j.chave = true
+    j.gente[GUARDA].modo = 8
+    j.gente[GUARDA].x = POSTO_X
+    j.gente[GUARDA].face = 1
+    anda(mut j, segura(), 160)
+    assert j.fechadura
+}
+
+test "a heroína ergue a trave e depois a chave abre o resto" {
+    let j = no_portao()
+    j.gente[CRIANCA] = Gente { x: 1600.0, y: 620.0, ax: 1600.0, ay: 620.0, crenca: 2, modo: 1, ..j.gente[CRIANCA] }
+    j.fechadura = true
+    anda(mut j, segura(), 140)
+    assert j.trave && j.como_t == 0 && j.portao
+}
+
+test "o varal tapa a vista" {
+    let j = na_praca()
+    poe(mut j, 1118.0, 760.0)
+    assert ve_moca(j, CRIANCA)
+    j.vx[0] = 1118.0
+    j.vy[0] = 718.0
+    assert !ve_moca(j, CRIANCA)
+}
+
+test "trair quem se lembrou apaga a lembrança" {
+    let j = na_praca()
+    lembra(mut j, FERREIRO)
+    afeto(mut j, FERREIRO, 2)
+    furta(mut j)
+    assert j.gente[FERREIRO].face == 0
+    assert j.gente[FERREIRO].laco == 0
+}
+
+test "guardar e repor devolve a mesma partida" {
+    let j = na_praca()
+    poe(mut j, 1234.5, 777.25)
+    lembra(mut j, CRIANCA)
+    j.martelo = true
+    j.vx[1] = 900.0
+    j.mentiu = true
+    let v = guarda(j)
+    let k = novo()
+    for i in 1..v.len() { repoe(mut k, i.to_i64(), v[i]) }
+    let w = guarda(k)
+    assert v.len() == w.len()
+    for i in 0..v.len() { assert v[i] == w[i] }
+}
+
+test "tudo o que é escolhido tem resposta" {
+    for q in 1..12 { for op in 0..3 {
+        let j = na_praca()
+        if q == 5 { continue }
+        j.reparou = [true; 4]
+        responde(mut j, q.to_i64(), op.to_i64())
+        assert j.falas.len() < 20
+    } }
 }
 
 test "furtar na frente do menino apaga a heroína" {
@@ -119,6 +191,7 @@ test "toda conversa com a mãe chega ao fim, com qualquer crença" {
     for m in 0..16 {
         let j = novo()
         for i in 0..4 { j.gente[i].crenca = if (m >> i) & 1 == 1 { 1 } else { 0 } }
+        if m > 7 { j.gente[0].face = 1 }
         for op in 0..5 { responde_mae(mut j, op.to_i64()) }
         assert j.cena == .Fim
     }
