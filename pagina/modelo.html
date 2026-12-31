@@ -35,7 +35,7 @@ p{margin:0 0 6px}
   <p id="toque">A caçada precisa de teclado. Abra esta página no computador.</p>
   <nav><button id="cheia">Tela cheia</button><button id="som" aria-pressed="true">Som ligado</button></nav>
   <section id="ajuda">
-    <div><h2>Caçar</h2><p>WASD ou setas para andar. Espaço ou clique para cortar. Shift para esquivar.</p><p>Volte pela porta no alto antes de o tempo acabar.</p></div>
+    <div><h2>Caçar</h2><p>WASD ou setas para andar. O mouse mira. Clique ou espaço para cortar, segurando para repetir. Shift para esquivar.</p><p>Volte pela porta no alto antes de o tempo acabar.</p></div>
     <div><h2>Cozinhar</h2><p>Escolha um cliente e um ingrediente, depois clique na panela. Clique de novo na casa para tirar.</p><p>A casa quente vale em dobro.</p></div>
     <div><h2>Combinar</h2><p>Cogumelos gostam de ficar juntos. Tomates se estragam lado a lado. Queijo derrete perto de tomate.</p></div>
   </section>
@@ -247,10 +247,10 @@ const toca = s => { if (audio && !mudo) sons[s]?.(); };
 
 // ── entrada ──
 const mapa = { KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8, Space: 16 };
-const teclas = new Set(); let toques = 0, mx = 0, my = 0, pausado = false;
+const teclas = new Set(); let toques = 0, mx = 0, my = 0, pausado = false, ponteiro = false, apertado = false;
 const pausa = document.getElementById('pausa');
 const acorda = () => { audio ??= new (window.AudioContext || webkitAudioContext)(); audio.resume?.(); };
-const para = v => { pausado = v; pausa.hidden = !v; if (v) teclas.clear(); else tela.focus({ preventScroll: true }); };
+const para = v => { pausado = v; pausa.hidden = !v; if (v) { teclas.clear(); apertado = false; } else tela.focus({ preventScroll: true }); };
 addEventListener('keydown', e => {
   if (e.target.closest?.('button') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyP' && !e.repeat) { para(!pausado); return; }
@@ -262,8 +262,9 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => teclas.delete(e.code));
 const aponta = e => { const r = tela.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width * 3200; my = (e.clientY - r.top) / r.height * 1800; };
-tela.addEventListener('pointermove', aponta);
-tela.addEventListener('pointerdown', e => { aponta(e); acorda(); toques |= 64; });
+tela.addEventListener('pointermove', e => { aponta(e); ponteiro = true; });
+tela.addEventListener('pointerdown', e => { aponta(e); acorda(); ponteiro = apertado = true; toques |= 64; });
+addEventListener('pointerup', () => apertado = false);
 pausa.onclick = () => para(false);
 addEventListener('blur', () => { if (rodou) para(true); });
 document.getElementById('som').onclick = e => { mudo = !mudo; e.target.textContent = mudo ? 'Som desligado' : 'Som ligado'; e.target.setAttribute('aria-pressed', !mudo); e.target.blur(); };
@@ -284,6 +285,7 @@ function avisa(s) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#170f2a'; g
     if (!pausado && ms > 0) {
       antes = agora;
       let bits = toques; toques = 0; for (const t of teclas) bits |= mapa[t] || 0;
+      if (ponteiro) bits |= 256; if (apertado) bits |= 16;
       if (bits & 192) rodou = true;
       try {
         const n = b.game_frame(jogo, ms, bits, Math.round(mx), Math.round(my), buf, CAP) >>> 0;

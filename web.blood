@@ -4,7 +4,8 @@ namespace cozinha
 @export("game_new")
 pub fn game_new(semente: u32) -> u64 { std.hot.box_new(novo(semente.to_u64())) }
 
-/// Teclas: 1 cima, 2 baixo, 4 esquerda, 8 direita, 16 cortar, 32 esquivar, 64 clique, 128 continuar.
+/// Teclas: 1 cima, 2 baixo, 4 esquerda, 8 direita, 16 cortar, 32 esquivar, 64 clique, 128 continuar,
+/// 256 ponteiro em uso.
 /// O ponteiro vem em décimos de pixel. Devolve quantos bytes escreveu em `out`.
 @export("game_frame")
 pub fn game_frame(jogo: u64, ms: i32, teclas: u32, mx: i32, my: i32, mut out: [u8]) -> u32 {
@@ -29,6 +30,7 @@ pub fn entrada(teclas: u32, mx: i32, my: i32) -> Entrada {
         desvia: teclas & 32 != 0,
         clique: teclas & 64 != 0,
         segue: teclas & 128 != 0,
+        aponta: teclas & 256 != 0,
         mx: mx.to_f64() / 10.0,
         my: my.to_f64() / 10.0,
     }

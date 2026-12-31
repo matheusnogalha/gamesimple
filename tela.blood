@@ -129,10 +129,10 @@ pub fn tela_caca(mut j: Jogo, mut t: Tela) {
         figura(mut t, "pimenta_caida", j.x, py + 9.0, 1, false)
     } else if !pisca {
         let passo_: f64 = if j.andando { std.f64.abs(std.f64.sin(j.t * 13.0)) * 2.0 } else { 0.0 }
-        figura(mut t, "pimenta", j.x, py + 9.0 - passo_, 1, j.olhar.x < 0.0)
+        figura(mut t, "pimenta", j.x, py + 9.0 - passo_, 1, j.mira.x < 0.0)
     }
     if j.golpe > 0.0 {
-        let ang = std.f64.atan2(j.olhar.y, j.olhar.x) * 1000.0
+        let ang = std.f64.atan2(j.mira.y, j.mira.x) * 1000.0
         linha(mut t, "A ${n(j.x)} ${n(py)} ${n(ang)} ${n(1000.0 - j.golpe * 5000.0)}")
     }
     for i in 0..j.faiscas.len() {
@@ -174,7 +174,7 @@ pub fn painel_caca(j: Jogo, mut t: Tela) {
         texto(mut t, 8, "c", "#fff3dc", 160.0, 95.0, "Metade da mochila ficou na masmorra.")
     } else if j.noite == 1 && j.t < 9.0 {
         caixa(mut t, 38.0, 142.0, 244.0, 30.0, 5, "#170f2ae6")
-        texto(mut t, 8, "c", "#fff3dc", 160.0, 146.0, "WASD ou setas: andar. Espaço ou clique: cortar.")
+        texto(mut t, 8, "c", "#fff3dc", 160.0, 146.0, "WASD: andar. Mouse: mirar. Clique ou espaço: cortar.")
         texto(mut t, 8, "c", "#fff3dc", 160.0, 158.0, "Shift: esquivar. Volte pela porta quando quiser.")
     } else if !j.faca && j.y > RAIZES - 46.0 {
         caixa(mut t, 60.0, 154.0, 200.0, 18.0, 5, "#170f2ae6")

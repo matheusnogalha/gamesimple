@@ -1,7 +1,7 @@
 namespace cozinha
 
 fn parada() -> Entrada {
-    Entrada { dx: 0.0, dy: 0.0, corta: false, desvia: false, clique: false, segue: false, mx: 0.0, my: 0.0 }
+    Entrada { dx: 0.0, dy: 0.0, corta: false, desvia: false, clique: false, segue: false, aponta: false, mx: 0.0, my: 0.0 }
 }
 
 fn clica(x: f64, y: f64) -> Entrada { Entrada { clique: true, mx: x, my: y, ..parada() } }
@@ -71,6 +71,24 @@ test "dourado toma o lugar de um comum na mochila cheia" {
     j.itens.push(Item { tipo: 4, x: j.x, y: j.y, t: 1.0 })
     passo(mut j, parada(), 0.016)
     assert total(j.bolsa) == MOCHILA && j.bolsa[4] == 1 && j.bolsa[0] == 9
+}
+
+test "anda para um lado e corta para o outro" {
+    let j = novo(6)
+    comeca_caca(mut j)
+    j.bichos.clear()
+    j.pedras.clear()
+    j.x = 160.0
+    j.y = 60.0
+    j.bichos.push(Bicho { tipo: 0, x: 182.0, y: 60.0, vx: 0.0, vy: 0.0, vida: 2, modo: 0, t: 9.0 })
+    // Anda para a esquerda com o ponteiro à direita.
+    passo(mut j, Entrada { dx: -1.0, corta: true, aponta: true, mx: 260.0, my: 60.0, ..parada() }, 0.016)
+    assert j.x < 160.0 && j.bichos[0].vida == 1
+    // Sem ponteiro, corta para onde anda, e o bicho do outro lado não sofre.
+    j.recarga = 0.0
+    j.bichos[0].x = j.x + 24.0
+    passo(mut j, Entrada { dx: -1.0, corta: true, ..parada() }, 0.016)
+    assert j.bichos[0].vida == 1
 }
 
 test "atraso custa paciência, com limite" {

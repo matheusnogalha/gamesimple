@@ -22,6 +22,8 @@ pub struct Entrada {
     desvia: bool
     clique: bool
     segue: bool
+    // O ponteiro já foi usado? Então é ele que mira.
+    aponta: bool
     mx: f64
     my: f64
 }
@@ -71,6 +73,7 @@ pub struct Jogo {
     x: f64
     y: f64
     olhar: Ponto
+    mira: Ponto
     vida: i64
     ileso: f64
     golpe: f64
@@ -111,7 +114,7 @@ pub fn novo(semente: u64) -> Jogo {
         fase: .Titulo,
         t: 0.0, noite: 1, moedas: 0, fama: 3, faca: false, recorde: 0,
         estoque: [0; 6], bolsa: [0; 6],
-        x: 160.0, y: 50.0, olhar: Ponto { x: 0.0, y: 1.0 },
+        x: 160.0, y: 50.0, olhar: Ponto { x: 0.0, y: 1.0 }, mira: Ponto { x: 0.0, y: 1.0 },
         vida: VIDA_MAX, ileso: 0.0, golpe: 0.0, recarga: 0.0, desvio: 0.0, folego: 0.0,
         relogio: TEMPO_CACA, gongo: false, caido: 0.0, nasce: 0.0, tremor: 0.0, cheia: 0.0,
         andando: false,
@@ -157,6 +160,7 @@ pub fn comeca_caca(mut j: Jogo) {
     j.x = 160.0
     j.y = 46.0
     j.olhar = Ponto { x: 0.0, y: 1.0 }
+    j.mira = j.olhar
     j.vida = VIDA_MAX
     j.ileso = 1.0
     j.golpe = 0.0
@@ -292,12 +296,14 @@ pub fn passo_pimenta(mut j: Jogo, e: Entrada, dt: f64) {
     let m = std.f64.hypot(e.dx, e.dy)
     j.andando = m > 0.1
     if j.andando { j.olhar = Ponto { x: e.dx / m, y: e.dy / m } }
-    let cam = camera(j)
-    if e.clique {
+    // Andar e mirar são separados: dá para recuar batendo para o outro lado.
+    if e.aponta {
         let ax = e.mx - j.x
-        let ay = e.my + cam - j.y
+        let ay = e.my + camera(j) - j.y
         let d = std.f64.hypot(ax, ay)
-        if d > 1.0 { j.olhar = Ponto { x: ax / d, y: ay / d } }
+        if d > 1.0 { j.mira = Ponto { x: ax / d, y: ay / d } }
+    } else if j.andando {
+        j.mira = j.olhar
     }
     if e.desvia && j.folego <= 0.0 {
         j.desvio = 0.16
@@ -332,7 +338,7 @@ pub fn corta(mut j: Jogo) {
         let dx = b.x - j.x
         let dy = b.y - j.y
         let d = std.f64.max(0.01, std.f64.hypot(dx, dy))
-        let frente = (dx * j.olhar.x + dy * j.olhar.y) / d
+        let frente = (dx * j.mira.x + dy * j.mira.y) / d
         if d < 32.0 && (frente > 0.1 || d < 12.0) {
             b.vida -= dano
             b.vx = dx / d * 190.0
