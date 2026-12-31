@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nos olhos dos outros</title>
+<meta name="claude:search" content="Regras e primeira vila do jogo Nos olhos dos outros, em português: a mecânica em que o poder da personagem vem do que cada pessoa pensa dela, com um teste interativo na praça, os três caminhos da primeira vila, como a complexidade cresce e o que falta decidir.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@500;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:#2a1c33;color:#fbeee6;font:500 18px/1.5 "Alegreya Sans","Segoe UI",sans-serif;overflow-x:clip}
+section{padding:36px 18px}section>*{max-width:680px;margin-left:auto;margin-right:auto}
+h1,h2{font-family:Alegreya,Georgia,serif;line-height:1.06;text-wrap:balance;margin-top:0}h1{font-size:42px;margin-bottom:12px}h2{font-size:32px;margin-bottom:10px}
+h3{font-size:18px;font-weight:800;margin-top:20px;margin-bottom:2px}p{margin-top:0;margin-bottom:12px}b{font-weight:800}
+.t{background:#3d2745}.l{background:#efc9b0;color:#2a1c33}.v{background:#a92f36;color:#fff}
+.cena{position:relative;max-width:1000px;margin:0 auto;overflow:hidden;background:#1b1222}
+.cena img{display:block;width:100%;height:auto;transition:filter .3s}
+.p{position:absolute;width:13%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:3px solid transparent;background:none;padding:0;cursor:pointer}
+.p[aria-pressed=true]{border-color:#ffd98a;box-shadow:0 0 0 3px #2a1c3399,inset 0 0 22px #ffd98a88}
+.quem{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:16px;margin-bottom:16px}
+.quem button{font:inherit;font-weight:800;line-height:1.2;min-height:48px;border:0;border-radius:6px;background:#5b3b62;color:#fff;cursor:pointer;padding:8px}
+.quem button[aria-pressed=true]{background:#ffd98a;color:#2a1c33}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.r{min-height:150px}.r b{display:block;font:700 28px/1.1 Alegreya,Georgia,serif;margin-bottom:6px}
+@media(min-width:600px){.quem{grid-template-columns:repeat(4,1fr)}.r{min-height:110px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section>
+<h1>Nos olhos dos outros</h1>
+<p>Uma moça volta à vila depois de sete anos. Cada pessoa se lembra de alguém diferente. Só a mãe dela não se lembra de ninguém. A casa da mãe fica atrás do portão.</p>
+</section>
+<div class="cena"><img src="praca.webp" alt="Praça da vila ao entardecer, com ferreiro, viúva, criança e guarda olhando para a moça de cachecol vermelho" width="1280" height="720">
+<button class="p" data-k="L" style="left:14.2%;top:43%" aria-label="Ferreiro" aria-pressed="false"></button>
+<button class="p" data-k="F" style="left:31%;top:24%" aria-label="Viúva" aria-pressed="false"></button>
+<button class="p" data-k="H" style="left:32.7%;top:71%" aria-label="Criança" aria-pressed="false"></button>
+<button class="p" data-k="N" style="left:79.4%;top:49%" aria-label="Guarda" aria-pressed="false"></button></div>
+<section class="t">
+<h2>Quem está olhando?</h2>
+<p>Toque em uma ou duas pessoas e veja quem ela se torna.</p>
+<div class="quem"><button data-k="L" aria-pressed="false">Ferreiro</button><button data-k="F" aria-pressed="false">Viúva</button><button data-k="H" aria-pressed="false">Criança</button><button data-k="N" aria-pressed="false">Guarda</button></div>
+<div class="r" aria-live="polite"><b id="n"></b><span id="d"></span></div>
+</section>
+<section class="l">
+<h2>As regras</h2>
+<p><b>Olhar.</b> O poder só existe enquanto a pessoa vê você. Por isso, levar alguém até o lugar certo faz parte da solução.</p>
+<p><b>Crença.</b> Agir como a pessoa espera deixa o poder mais forte. Contrariá-la na frente dela enfraquece ou apaga aquela versão.</p>
+<p><b>Mistura.</b> Dois olhares criam um poder novo, com um preço.</p>
+<p><b>Boato.</b> À noite, quem viu algo conta para o vizinho, do jeito dele. De manhã, você acorda diferente.</p>
+<p><b>Monstros.</b> Uma versão em que acreditam demais ganha corpo e anda com você. Ela ajuda longe da pessoa, mas quer continuar existindo.</p>
+</section>
+<section>
+<h2>A primeira vila</h2>
+<p>O objetivo é passar pelo portão. Há três caminhos, e cada um muda quem você é para as pessoas.</p>
+<h3>Como ladra</h3>
+<p>Furte o martelo e corra: o ferreiro persegue você até o portão, e o olhar dele abre a fechadura. À noite, a viúva fica sabendo.</p>
+<h3>Como filha</h3>
+<p>Jante com a viúva antes que falem de você. Ela entrega a chave que guardou por sete anos, e o guarda nem nota sua passagem.</p>
+<h3>Como heroína</h3>
+<p>Salve o gato do poço diante da criança, leve-a ao portão e derrube as grades. Todos passam a saber que você voltou.</p>
+<h3>Quando dá para misturar</h3>
+<p>Se a criança estiver junto quando você furtar, a heroína acaba ali. Simulei essas regras no papel: a vila pode terminar com 16 combinações do que pensam de você, e nenhum caminho deixou o jogador preso.</p>
+</section>
+<section class="t">
+<h2>Como cresce</h2>
+<p><b>Primeira hora:</b> quatro pessoas, um olhar de cada vez e as primeiras misturas.</p>
+<p><b>Depois:</b> outras vilas, onde o boato chega antes de você e já mudado. Os monstros brigam entre si quando as versões se contradizem.</p>
+<p><b>Mais tarde:</b> gente que se recusa a acreditar no que dizem, e lugares em que ninguém olha.</p>
+<p>A ação é em tempo real: perseguições, fugas e confrontos em que o seu poder muda quando alguém entra ou sai de vista.</p>
+</section>
+<section class="v">
+<h2>O que falta provar</h2>
+<p>No papel, funciona. Falta descobrir se é divertido correr pela praça tentando ser vista pela pessoa certa. Isso só se descobre jogando a primeira vila.</p>
+</section>
+<script>
+const T={'':['Só ela','Ninguém olha. Ela anda e corre, sem nenhum poder. Por enquanto.'],
+L:['Ladra','Abre qualquer fechadura. Mas ele corre atrás dela assim que a vê.'],
+F:['Filha','Acalma quem está com raiva e entra em qualquer casa. Mas não consegue mentir.'],
+H:['Heroína','Aguenta três vezes mais e move o que ninguém move. Mas não pode fugir.'],
+N:['Ninguém','Passa sem ser notada. Mas também não consegue pedir ajuda.'],
+FL:['Filha perdida','Pega o que quiser, e a viúva a defende. Cada furto entristece a viúva e enfraquece a filha.'],
+HL:['Justiceira','Arromba qualquer porta na frente de todos. No fim, só uma das duas versões continua.'],
+LN:['Sombra','Abre fechaduras sem que ninguém perceba. Se fizer barulho, perde os dois poderes.'],
+FH:['Abrigo','Protege todos que estão perto. Cada golpe neles dói nela.'],
+FN:['Ausente','A viúva fala como se ela não estivesse ali. Ela ouve segredos, mas não pode responder.'],
+HN:['Anônima','Salva alguém sem que saibam quem foi. Ajuda muito, e ninguém passa a acreditar mais nela.']};
+let s=[];const bs=document.querySelectorAll('[data-k]');
+function m(){const t=T[[...s].sort().join('')];n.textContent=t[0];d.textContent=t[1];bs.forEach(b=>b.setAttribute('aria-pressed',s.includes(b.dataset.k)))}
+const n=document.getElementById('n'),d=document.getElementById('d');
+bs.forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.k;s=s.includes(k)?s.filter(x=>x!==k):[...s,k].slice(-2);m()}));
+s=['L'];m();
+</script>
+</body>
+</html>
