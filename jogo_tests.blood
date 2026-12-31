@@ -1,0 +1,178 @@
+namespace cozinha
+
+fn parada() -> Entrada {
+    Entrada { dx: 0.0, dy: 0.0, corta: false, desvia: false, clique: false, segue: false, mx: 0.0, my: 0.0 }
+}
+
+fn clica(x: f64, y: f64) -> Entrada { Entrada { clique: true, mx: x, my: y, ..parada() } }
+
+/// Um jogador simples: vai ao bicho mais perto, corta, e volta quando o gongo toca.
+fn robo(j: Jogo) -> Entrada {
+    let e = parada()
+    let ax = 160.0 - j.x
+    let ay = 24.0 - j.y
+    if !j.gongo && total(j.bolsa) < MOCHILA {
+        let melhor: f64 = 9999.0
+        for i in 0..j.itens.len() {
+            let d = std.f64.hypot(j.itens[i].x - j.x, j.itens[i].y - j.y)
+            if d < melhor { melhor = d; ax = j.itens[i].x - j.x; ay = j.itens[i].y - j.y }
+        }
+        for i in 0..j.bichos.len() {
+            let d = std.f64.hypot(j.bichos[i].x - j.x, j.bichos[i].y - j.y)
+            if d < melhor { melhor = d; ax = j.bichos[i].x - j.x; ay = j.bichos[i].y - j.y }
+        }
+        e.corta = melhor < 30.0
+    }
+    let m = std.f64.max(1.0, std.f64.hypot(ax, ay))
+    e.dx = ax / m
+    e.dy = ay / m
+    e
+}
+
+test "sopa em L com a casa quente no meio passa do alvo" {
+    let p: [i64; 9] = [VAZIO; 9]
+    p[4] = 0
+    p[1] = 0
+    p[3] = 0
+    assert sabor(p, 4) == 14
+    assert completa(p, 0) && !completa(p, 1)
+    assert pagamento(0, 14, 12) == 12
+    assert pagamento(0, 11, 12) == 5
+}
+
+test "arrumar a pizza muda o sabor" {
+    let boa: [i64; 9] = [VAZIO; 9]
+    boa[0] = 1
+    boa[1] = 2
+    boa[3] = 2
+    boa[4] = 1
+    let ruim: [i64; 9] = [VAZIO; 9]
+    ruim[0] = 1
+    ruim[1] = 1
+    ruim[7] = 2
+    ruim[8] = 2
+    assert sabor(boa, 8) == 16
+    assert sabor(ruim, 6) == 6
+}
+
+test "dourado vale mais" {
+    let p: [i64; 9] = [VAZIO; 9]
+    p[0] = 3
+    assert sabor(p, 8) == 4
+    assert sabor(p, 0) == 8
+}
+
+test "dourado toma o lugar de um comum na mochila cheia" {
+    let j = novo(4)
+    comeca_caca(mut j)
+    j.bichos.clear()
+    j.bolsa = [10, 8, 0, 0, 0, 0]
+    assert !cabe(j, 2) && cabe(j, 4)
+    j.itens.push(Item { tipo: 4, x: j.x, y: j.y, t: 1.0 })
+    passo(mut j, parada(), 0.016)
+    assert total(j.bolsa) == MOCHILA && j.bolsa[4] == 1 && j.bolsa[0] == 9
+}
+
+test "atraso custa paciência, com limite" {
+    assert atraso_de(4.0) == 0
+    assert atraso_de(-0.5) == 1
+    assert atraso_de(-7.0) == 3
+    assert atraso_de(-900.0) == 6
+}
+
+test "cair custa metade da mochila e leva ao jantar" {
+    let j = novo(3)
+    comeca_caca(mut j)
+    j.bolsa = [5, 2, 0, 0, 0, 0]
+    j.vida = 1
+    leva_dano(mut j)
+    assert total(j.bolsa) == 3
+    for _i in 0..100 { passo(mut j, parada(), 0.033) }
+    assert j.fase == .Jantar
+    assert total(j.estoque) == 3
+}
+
+test "um jantar inteiro pelos cliques" {
+    let j = novo(9)
+    comeca_caca(mut j)
+    j.bolsa = [9, 0, 0, 0, 0, 0]
+    comeca_jantar(mut j)
+    assert j.fila == 0
+    j.bancos[0] = Cliente { quem: 0, prato: 0, alvo: 12, paciencia: 16, maximo: 16 }
+    j.bancos[1] = BANCO_VAZIO
+    j.quente = 4
+    passo(mut j, clica(20.0, 150.0), 0.016)
+    for k in [1i64, 3, 4] {
+        let x = 215.0 + (k % 3).to_f64() * 30.0
+        let y = 30.0 + (k / 3).to_f64() * 30.0
+        passo(mut j, clica(x, y), 0.016)
+    }
+    assert j.bancos[0].paciencia == 13
+    passo(mut j, clica(250.0, 140.0), 0.016)
+    assert j.moedas == 12
+    assert j.fala == 1
+    passo(mut j, clica(100.0, 100.0), 0.016)
+    passo(mut j, parada(), 0.016)
+    assert j.fase == .Resumo
+    j.moedas = 61
+    passo(mut j, clica(150.0, 110.0), 0.016)
+    assert j.faca && j.moedas == 1
+    passo(mut j, clica(150.0, 155.0), 0.016)
+    assert j.fase == .Caca && j.noite == 2
+}
+
+test "cliente sem paciência vai embora e a fama cai até fechar" {
+    let j = novo(5)
+    comeca_caca(mut j)
+    comeca_jantar(mut j)
+    j.fama = 1
+    j.bancos[0].paciencia = 0
+    passo(mut j, parada(), 0.016)
+    assert j.fama == 0 && j.fase == .Fim
+}
+
+test "o robô caça em noites diferentes e sempre chega ao jantar" {
+    for semente in 0..12 {
+        let j = novo(semente * 7919 + 1)
+        j.faca = semente % 2 == 1
+        comeca_caca(mut j)
+        let quadros: u64 = 0
+        while j.fase == .Caca && quadros < 6000 {
+            let e = robo(j)
+            passo(mut j, e, 0.0166)
+            assert j.x >= 10.0 && j.x <= 310.0 && j.y <= FUNDO
+            quadros += 1
+        }
+        assert total(j.estoque) <= MOCHILA
+        assert j.fase == .Jantar
+    }
+}
+
+test "toda tela cabe no espaço de desenho" {
+    let j = novo(2)
+    comeca_caca(mut j)
+    j.bolsa = [2, 2, 2, 2, 1, 1]
+    for f in [Fase.Titulo, .Caca, .Jantar, .Resumo, .Fim] {
+        j.fase = f
+        let t = Tela { b: std.bytes.Bytes.new() }
+        desenha(mut j, mut t)
+        assert t.b.len() > 60 && t.b.len() < 60000
+    }
+}
+
+test "o gongo toca uma vez, e quem se atrasa encontra clientes impacientes" {
+    let j = novo(8)
+    comeca_caca(mut j)
+    let gongos: i64 = 0
+    // Pimenta fica parada perto da porta, sem bichos, até passar 5 segundos do horário.
+    for _i in 0..2166 {
+        j.bichos.clear()
+        passo(mut j, parada(), 0.03)
+        for k in 0..j.sons.len() { if j.sons[k] == "gongo" { gongos += 1 } }
+        j.sons.clear()
+    }
+    assert gongos == 1 && j.gongo && j.relogio < -4.0
+    for _i in 0..30 { passo(mut j, Entrada { dy: -1.0, ..parada() }, 0.03) }
+    assert j.fase == .Jantar && j.atraso == 2
+    assert j.bancos[0].paciencia == j.bancos[0].maximo - 2
+}

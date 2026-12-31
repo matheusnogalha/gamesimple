@@ -1,0 +1,707 @@
+/// O estado do jogo e as regras das fases: caçada, jantar e resumo.
+namespace cozinha
+
+pub const LARG: f64 = 320.0
+pub const FUNDO: f64 = 600.0
+pub const RAIZES: f64 = 400.0
+pub const TEMPO_CACA: f64 = 60.0
+pub const TEMPO_GONGO: f64 = 15.0
+pub const MOCHILA: i64 = 18
+pub const PRECO_FACA: i64 = 60
+pub const VIDA_MAX: i64 = 5
+
+@derive(Copy, Eq)
+pub enum Fase { Titulo, Caca, Jantar, Resumo, Fim }
+
+/// O que o jogador fez neste quadro. `mx` e `my` estão em pixels da tela de 320x180.
+@derive(Copy)
+pub struct Entrada {
+    dx: f64
+    dy: f64
+    corta: bool
+    desvia: bool
+    clique: bool
+    segue: bool
+    mx: f64
+    my: f64
+}
+
+@derive(Copy)
+pub struct Bicho {
+    tipo: i64
+    x: f64
+    y: f64
+    vx: f64
+    vy: f64
+    vida: i64
+    modo: i64
+    t: f64
+}
+
+@derive(Copy)
+pub struct Item { tipo: i64, x: f64, y: f64, t: f64 }
+
+@derive(Copy)
+pub struct Faisca { x: f64, y: f64, vx: f64, vy: f64, t: f64, cor: i64 }
+
+@derive(Copy)
+pub struct Ganho { x: f64, y: f64, t: f64, valor: i64 }
+
+@derive(Copy)
+pub struct Ponto { x: f64, y: f64 }
+
+/// `quem`: 0 é Grumo, 1 é Dona Traça, 9 é banco vazio.
+@derive(Copy)
+pub struct Cliente { quem: i64, prato: i64, alvo: i64, paciencia: i64, maximo: i64 }
+
+pub const BANCO_VAZIO: Cliente = Cliente { quem: 9, prato: 0, alvo: 0, paciencia: 0, maximo: 1 }
+
+pub struct Jogo {
+    sorte: u64
+    fase: Fase
+    t: f64
+    noite: i64
+    moedas: i64
+    fama: i64
+    faca: bool
+    recorde: i64
+    estoque: [i64; 6]
+    bolsa: [i64; 6]
+    // caçada
+    x: f64
+    y: f64
+    olhar: Ponto
+    vida: i64
+    ileso: f64
+    golpe: f64
+    recarga: f64
+    desvio: f64
+    folego: f64
+    relogio: f64
+    gongo: bool
+    caido: f64
+    nasce: f64
+    tremor: f64
+    cheia: f64
+    andando: bool
+    bichos: Vec<Bicho>
+    itens: Vec<Item>
+    pedras: Vec<Ponto>
+    faiscas: Vec<Faisca>
+    ganhos: Vec<Ganho>
+    // jantar
+    panela: [i64; 9]
+    quente: i64
+    mao: i64
+    bancos: [Cliente; 2]
+    escolhido: i64
+    fila: i64
+    atraso: i64
+    servidos: i64
+    perdidos: i64
+    caixa: i64
+    pistas: [i64; 2]
+    fala: i64
+    sons: Vec<str>
+}
+
+pub fn novo(semente: u64) -> Jogo {
+    Jogo {
+        sorte: semente * 2 + 88172645463325253,
+        fase: .Titulo,
+        t: 0.0, noite: 1, moedas: 0, fama: 3, faca: false, recorde: 0,
+        estoque: [0; 6], bolsa: [0; 6],
+        x: 160.0, y: 50.0, olhar: Ponto { x: 0.0, y: 1.0 },
+        vida: VIDA_MAX, ileso: 0.0, golpe: 0.0, recarga: 0.0, desvio: 0.0, folego: 0.0,
+        relogio: TEMPO_CACA, gongo: false, caido: 0.0, nasce: 0.0, tremor: 0.0, cheia: 0.0,
+        andando: false,
+        bichos: [], itens: [], pedras: [], faiscas: [], ganhos: [],
+        panela: [VAZIO; 9], quente: 4, mao: 0,
+        bancos: [BANCO_VAZIO; 2], escolhido: 0, fila: 0, atraso: 0,
+        servidos: 0, perdidos: 0, caixa: 0, pistas: [0; 2], fala: 0,
+        sons: [],
+    }
+}
+
+// ── sorte ──────────────────────────────────────────────────────────────────
+
+@overflow(wrap)
+pub fn acaso(mut j: Jogo) -> f64 {
+    let s = j.sorte
+    s = s ^ (s << 13)
+    s = s ^ (s >> 7)
+    s = s ^ (s << 17)
+    j.sorte = s
+    (s >> 12).to_f64() / 4503599627370496.0
+}
+
+pub fn dado(mut j: Jogo, lados: i64) -> i64 {
+    std.num.min(lados - 1, (acaso(mut j) * lados.to_f64()).to_i64())
+}
+
+pub fn entre(mut j: Jogo, a: f64, b: f64) -> f64 { a + acaso(mut j) * (b - a) }
+
+// ── caçada ─────────────────────────────────────────────────────────────────
+
+pub fn total(v: [i64; 6]) -> i64 {
+    let n: i64 = 0
+    for i in 0..6 { n += v[i] }
+    n
+}
+
+pub fn limite(j: Jogo) -> f64 { if j.faca { FUNDO - 14.0 } else { RAIZES - 14.0 } }
+
+pub fn comeca_caca(mut j: Jogo) {
+    j.fase = .Caca
+    j.t = 0.0
+    j.x = 160.0
+    j.y = 46.0
+    j.olhar = Ponto { x: 0.0, y: 1.0 }
+    j.vida = VIDA_MAX
+    j.ileso = 1.0
+    j.golpe = 0.0
+    j.recarga = 0.0
+    j.desvio = 0.0
+    j.folego = 0.0
+    j.relogio = TEMPO_CACA
+    j.gongo = false
+    j.caido = 0.0
+    j.nasce = 0.0
+    j.tremor = 0.0
+    j.cheia = 0.0
+    j.bolsa = [0; 6]
+    j.bichos.clear()
+    j.itens.clear()
+    j.faiscas.clear()
+    j.ganhos.clear()
+    // As pedras mudam de lugar toda noite.
+    j.pedras.clear()
+    for linha in 0..11 {
+        let base = 100.0 + linha.to_f64() * 46.0
+        for lado in 0..2 {
+            let x = entre(mut j, 26.0, 134.0) + lado.to_f64() * 160.0
+            let y = base + entre(mut j, -8.0, 8.0)
+            if std.f64.abs(y - RAIZES) > 24.0 && y < FUNDO - 24.0 { j.pedras.push(Ponto { x, y }) }
+        }
+    }
+    for _n in 0..9 { nasce_bicho(mut j) }
+}
+
+/// Quanto mais fundo, maior a chance de o bicho ser dourado.
+pub fn chance_ouro(y: f64) -> f64 {
+    if y > RAIZES { 0.65 } else if y > 220.0 { 0.2 } else { 0.0 }
+}
+
+pub fn nasce_bicho(mut j: Jogo) {
+    let x = entre(mut j, 20.0, LARG - 20.0)
+    let y = entre(mut j, 110.0, limite(j))
+    if std.f64.hypot(x - j.x, y - j.y) < 90.0 { return }
+    let ouro: i64 = if acaso(mut j) < chance_ouro(y) { 3 } else { 0 }
+    let tipo = dado(mut j, 3) + ouro
+    let vida: i64 = if tipo % 3 == 2 { 1 } else { 2 }
+    let forte: i64 = if ouro > 0 { 1 } else { 0 }
+    let t = entre(mut j, 0.0, 1.0)
+    j.bichos.push(Bicho { tipo, x, y, vx: 0.0, vy: 0.0, vida: vida + forte, modo: 0, t })
+}
+
+pub fn estouro(mut j: Jogo, x: f64, y: f64, cor: i64, n: u64) {
+    for _i in 0..n {
+        let a = entre(mut j, 0.0, 6.28)
+        let v = entre(mut j, 20.0, 80.0)
+        let t = entre(mut j, 0.2, 0.5)
+        j.faiscas.push(Faisca { x, y, vx: std.f64.cos(a) * v, vy: std.f64.sin(a) * v, t, cor })
+    }
+}
+
+pub fn passo_faiscas(mut j: Jogo, dt: f64) {
+    for i in 0..j.faiscas.len() {
+        let f = j.faiscas[i]
+        f.x += f.vx * dt
+        f.y += f.vy * dt
+        f.t -= dt
+        j.faiscas[i] = f
+    }
+    j.faiscas.retain { f => f.t > 0.0 }
+    for i in 0..j.ganhos.len() {
+        let g = j.ganhos[i]
+        g.y -= 14.0 * dt
+        g.t -= dt
+        j.ganhos[i] = g
+    }
+    j.ganhos.retain { g => g.t > 0.0 }
+}
+
+/// Empurra um corpo para fora das pedras e das paredes.
+pub fn encaixa(j: Jogo, p: Ponto, raio: f64, fundo: f64) -> Ponto {
+    let q = p
+    for i in 0..j.pedras.len() {
+        let o = j.pedras[i]
+        let dx = q.x - o.x
+        let dy = q.y - o.y
+        let d = std.f64.hypot(dx, dy)
+        let r = raio + 9.0
+        if d < r && d > 0.01 {
+            q.x = o.x + dx / d * r
+            q.y = o.y + dy / d * r
+        }
+    }
+    q.x = std.f64.clamp(q.x, 14.0, LARG - 14.0)
+    q.y = std.f64.clamp(q.y, 24.0, fundo)
+    q
+}
+
+pub fn passo_caca(mut j: Jogo, e: Entrada, dt: f64) {
+    j.ileso = std.f64.max(0.0, j.ileso - dt)
+    j.golpe = std.f64.max(0.0, j.golpe - dt)
+    j.recarga = std.f64.max(0.0, j.recarga - dt)
+    j.folego = std.f64.max(0.0, j.folego - dt)
+    j.tremor = std.f64.max(0.0, j.tremor - dt)
+    j.cheia = std.f64.max(0.0, j.cheia - dt)
+    passo_faiscas(mut j, dt)
+
+    if j.caido > 0.0 {
+        j.caido -= dt
+        if j.caido <= 0.0 { comeca_jantar(mut j) }
+        return
+    }
+
+    j.relogio -= dt
+    if !j.gongo && j.relogio <= TEMPO_GONGO {
+        j.gongo = true
+        j.tremor = 0.5
+        j.sons.push("gongo")
+    }
+
+    passo_pimenta(mut j, e, dt)
+    passo_bichos(mut j, dt)
+    passo_itens(mut j, dt)
+
+    j.nasce += dt
+    if j.nasce > 2.6 {
+        j.nasce = 0.0
+        if j.bichos.len() < 11 { nasce_bicho(mut j) }
+    }
+
+    if j.caido <= 0.0 && j.t > 1.5 && j.y < 32.0 && std.f64.abs(j.x - 160.0) < 16.0 {
+        j.sons.push("porta")
+        comeca_jantar(mut j)
+    }
+}
+
+pub fn passo_pimenta(mut j: Jogo, e: Entrada, dt: f64) {
+    let m = std.f64.hypot(e.dx, e.dy)
+    j.andando = m > 0.1
+    if j.andando { j.olhar = Ponto { x: e.dx / m, y: e.dy / m } }
+    let cam = camera(j)
+    if e.clique {
+        let ax = e.mx - j.x
+        let ay = e.my + cam - j.y
+        let d = std.f64.hypot(ax, ay)
+        if d > 1.0 { j.olhar = Ponto { x: ax / d, y: ay / d } }
+    }
+    if e.desvia && j.folego <= 0.0 {
+        j.desvio = 0.16
+        j.folego = 0.7
+        j.ileso = std.f64.max(j.ileso, 0.26)
+        j.sons.push("desvio")
+    }
+    let v: f64 = 0.0
+    if j.desvio > 0.0 {
+        j.desvio -= dt
+        v = 270.0
+    } else if j.andando {
+        v = 84.0
+    }
+    let alvo = Ponto { x: j.x + j.olhar.x * v * dt, y: j.y + j.olhar.y * v * dt }
+    let p = encaixa(j, alvo, 5.0, limite(j))
+    j.x = p.x
+    j.y = p.y
+
+    if (e.corta || e.clique) && j.recarga <= 0.0 {
+        j.golpe = 0.2
+        j.recarga = 0.34
+        j.sons.push("corte")
+        corta(mut j)
+    }
+}
+
+pub fn corta(mut j: Jogo) {
+    let dano: i64 = if j.faca { 2 } else { 1 }
+    for i in 0..j.bichos.len() {
+        let b = j.bichos[i]
+        let dx = b.x - j.x
+        let dy = b.y - j.y
+        let d = std.f64.max(0.01, std.f64.hypot(dx, dy))
+        let frente = (dx * j.olhar.x + dy * j.olhar.y) / d
+        if d < 32.0 && (frente > 0.1 || d < 12.0) {
+            b.vida -= dano
+            b.vx = dx / d * 190.0
+            b.vy = dy / d * 190.0
+            b.modo = 9
+            b.t = 0.14
+            j.bichos[i] = b
+            j.tremor = std.f64.max(j.tremor, 0.1)
+            j.sons.push("acerto")
+            estouro(mut j, b.x, b.y, b.tipo % 3, 5)
+            if b.vida <= 0 {
+                j.itens.push(Item { tipo: b.tipo, x: b.x, y: b.y, t: 0.0 })
+                estouro(mut j, b.x, b.y, b.tipo % 3, 9)
+            }
+        }
+    }
+    j.bichos.retain { b => b.vida > 0 }
+}
+
+pub fn passo_bichos(mut j: Jogo, dt: f64) {
+    for i in 0..j.bichos.len() {
+        let b = j.bichos[i]
+        let dx = j.x - b.x
+        let dy = j.y - b.y
+        let d = std.f64.max(0.01, std.f64.hypot(dx, dy))
+        b.t -= dt
+        if b.modo == 9 {
+            // Empurrão do golpe.
+            if b.t <= 0.0 { b.modo = 0; b.t = 0.35; b.vx = 0.0; b.vy = 0.0 }
+        } else if b.tipo % 3 == 0 {
+            // Cogumelo: pula, descansa, pula.
+            if b.t <= 0.0 {
+                if b.modo == 0 {
+                    b.modo = 1
+                    b.t = 0.42
+                    let a = entre(mut j, 0.0, 6.28)
+                    let perto = d < 120.0
+                    b.vx = if perto { dx / d * 62.0 } else { std.f64.cos(a) * 34.0 }
+                    b.vy = if perto { dy / d * 62.0 } else { std.f64.sin(a) * 34.0 }
+                } else {
+                    b.modo = 0
+                    b.t = entre(mut j, 0.4, 0.8)
+                    b.vx = 0.0
+                    b.vy = 0.0
+                }
+            }
+        } else if b.tipo % 3 == 1 {
+            // Tomate: treme, dispara em linha reta e fica tonto.
+            if b.modo == 0 {
+                if b.t <= 0.0 && d < 96.0 { b.modo = 1; b.t = 0.5; b.vx = 0.0; b.vy = 0.0 }
+                else if b.t <= 0.0 {
+                    let a = entre(mut j, 0.0, 6.28)
+                    b.vx = std.f64.cos(a) * 20.0
+                    b.vy = std.f64.sin(a) * 20.0
+                    b.t = 0.8
+                }
+            } else if b.modo == 1 {
+                if b.t <= 0.0 { b.modo = 2; b.t = 0.5; b.vx = dx / d * 175.0; b.vy = dy / d * 175.0 }
+            } else if b.t <= 0.0 {
+                b.modo = 0
+                b.t = 1.0
+                b.vx = 0.0
+                b.vy = 0.0
+            }
+        } else {
+            // Queijo voador: chega em zigue-zague.
+            let onda = std.f64.sin(j.t * 5.0 + i.to_f64()) * 58.0
+            let ritmo = if d < 130.0 { 50.0 } else { 14.0 }
+            b.vx = dx / d * ritmo - dy / d * onda
+            b.vy = dy / d * ritmo + dx / d * onda
+        }
+        let alvo = Ponto { x: b.x + b.vx * dt, y: b.y + b.vy * dt }
+        if b.tipo % 3 == 2 {
+            b.x = std.f64.clamp(alvo.x, 12.0, LARG - 12.0)
+            b.y = std.f64.clamp(alvo.y, 60.0, limite(j))
+        } else {
+            let p = encaixa(j, alvo, 6.0, limite(j))
+            b.x = p.x
+            b.y = std.f64.max(60.0, p.y)
+        }
+        j.bichos[i] = b
+        if d < 12.0 && j.ileso <= 0.0 && b.modo != 9 && j.caido <= 0.0 { leva_dano(mut j) }
+    }
+}
+
+pub fn leva_dano(mut j: Jogo) {
+    j.vida -= 1
+    j.ileso = 1.1
+    j.tremor = 0.3
+    j.sons.push("dano")
+    let x = j.x
+    let y = j.y
+    estouro(mut j, x, y, 3, 8)
+    if j.vida <= 0 {
+        // Quem cai perde metade da mochila, arredondada para cima.
+        for i in 0..6 { j.bolsa[i] = j.bolsa[i] / 2 }
+        j.caido = 1.6
+        j.sons.push("queda")
+    }
+}
+
+pub fn passo_itens(mut j: Jogo, dt: f64) {
+    for i in 0..j.itens.len() {
+        let it = j.itens[i]
+        it.t += dt
+        let dx = j.x - it.x
+        let dy = j.y - it.y
+        let d = std.f64.max(0.01, std.f64.hypot(dx, dy))
+        if it.t > 0.25 && d < 40.0 && cabe(j, it.tipo) {
+            it.x += dx / d * 150.0 * dt
+            it.y += dy / d * 150.0 * dt
+        }
+        if it.t > 0.25 && d < 10.0 {
+            if cabe(j, it.tipo) {
+                if total(j.bolsa) >= MOCHILA { j.bolsa[comum_de_sobra(j)] -= 1 }
+                j.bolsa[it.tipo.to_u64()] += 1
+                it.t = -1.0
+                j.sons.push("pega")
+            } else if j.cheia <= 0.0 {
+                j.cheia = 1.4
+                j.sons.push("nao")
+            }
+        }
+        j.itens[i] = it
+    }
+    j.itens.retain { it => it.t >= 0.0 }
+}
+
+/// O ingrediente comum que mais sobra na mochila.
+pub fn comum_de_sobra(j: Jogo) -> u64 {
+    let m: u64 = 0
+    for i in 1..3 { if j.bolsa[i] > j.bolsa[m] { m = i } }
+    m
+}
+
+/// Com a mochila cheia, só entra um dourado, no lugar de um comum.
+pub fn cabe(j: Jogo, tipo: i64) -> bool {
+    total(j.bolsa) < MOCHILA || (tipo >= 3 && j.bolsa[comum_de_sobra(j)] > 0)
+}
+
+/// A tela segue Pimenta sem sair da masmorra.
+pub fn camera(j: Jogo) -> f64 { std.f64.clamp(j.y - 90.0, 0.0, FUNDO - 180.0) }
+
+// ── jantar ─────────────────────────────────────────────────────────────────
+
+pub fn pedidos_da_noite(noite: i64) -> i64 { std.num.min(5, noite + 1) }
+
+/// Um ponto de paciência a menos para cada 3 segundos de atraso, até 6.
+pub fn atraso_de(relogio: f64) -> i64 {
+    if relogio >= 0.0 { 0 } else { std.num.min(6, 1 + (-relogio / 3.0).to_i64()) }
+}
+
+pub fn comeca_jantar(mut j: Jogo) {
+    for i in 0..6 { j.estoque[i] += j.bolsa[i] }
+    j.bolsa = [0; 6]
+    j.atraso = atraso_de(j.relogio)
+    j.fase = .Jantar
+    j.t = 0.0
+    j.caido = 0.0
+    j.tremor = 0.0
+    j.faiscas.clear()
+    j.ganhos.clear()
+    j.fila = pedidos_da_noite(j.noite)
+    j.servidos = 0
+    j.perdidos = 0
+    j.caixa = 0
+    j.fala = 0
+    j.escolhido = 0
+    j.bancos = [BANCO_VAZIO; 2]
+    limpa_panela(mut j)
+    ocupa_bancos(mut j)
+}
+
+pub fn limpa_panela(mut j: Jogo) {
+    j.panela = [VAZIO; 9]
+    j.quente = dado(mut j, 9)
+}
+
+/// Sorteia o pedido. Tenta até quatro vezes achar um prato que a despensa ainda consegue fazer.
+pub fn escolhe_prato(mut j: Jogo) -> i64 {
+    let prato: i64 = 0
+    for _i in 0..4 {
+        prato = dado(mut j, std.num.min(3, j.noite + 1))
+        let r = receita(prato)
+        let tem = j.estoque
+        if tem[0] + tem[3] >= r.cogumelo && tem[1] + tem[4] >= r.tomate && tem[2] + tem[5] >= r.queijo { return prato }
+    }
+    prato
+}
+
+pub fn ocupa_bancos(mut j: Jogo) {
+    for b in 0..2 {
+        if j.bancos[b].quem == 9 && j.fila > 0 {
+            j.fila -= 1
+            let outro = j.bancos[1 - b].quem
+            let quem = if outro == 9 { dado(mut j, 2) } else { 1 - outro }
+            let prato = escolhe_prato(mut j)
+            let maximo: i64 = if quem == 0 { 16 } else { 11 }
+            let alvo = receita(prato).alvo + std.num.min(8, j.noite - 1)
+            j.bancos[b] = Cliente { quem, prato, alvo, paciencia: maximo - j.atraso, maximo }
+            j.sons.push("sino")
+        }
+    }
+    let atual = j.bancos[j.escolhido.to_u64()].quem
+    if atual == 9 && j.bancos[(1 - j.escolhido).to_u64()].quem != 9 { j.escolhido = 1 - j.escolhido }
+}
+
+pub fn acabou_jantar(j: Jogo) -> bool {
+    j.fila == 0 && j.bancos[0].quem == 9 && j.bancos[1].quem == 9
+}
+
+/// Colocar custa 1 de paciência para todos que esperam.
+pub fn coloca(mut j: Jogo, casa: i64) {
+    let c = casa.to_u64()
+    let m = j.mao.to_u64()
+    if j.panela[c] != VAZIO {
+        j.estoque[j.panela[c].to_u64()] += 1
+        j.panela[c] = VAZIO
+        j.sons.push("tira")
+        return
+    }
+    if j.estoque[m] <= 0 { j.sons.push("nao"); return }
+    j.estoque[m] -= 1
+    j.panela[c] = j.mao
+    j.sons.push("coloca")
+    for b in 0..2 {
+        if j.bancos[b].quem != 9 { j.bancos[b].paciencia -= 1 }
+    }
+}
+
+/// Quem ficou sem paciência vai embora e leva um pouco da fama.
+pub fn despede_impacientes(mut j: Jogo) {
+    for b in 0..2 {
+        if j.bancos[b].quem != 9 && j.bancos[b].paciencia <= 0 { perde_cliente(mut j, b.to_i64()) }
+    }
+}
+
+pub fn perde_cliente(mut j: Jogo, banco: i64) {
+    j.bancos[banco.to_u64()] = BANCO_VAZIO
+    j.perdidos += 1
+    j.fama = std.num.max(0, j.fama - 1)
+    j.tremor = 0.3
+    j.sons.push("bravo")
+}
+
+pub fn pode_servir(j: Jogo) -> bool {
+    let c = j.bancos[j.escolhido.to_u64()]
+    c.quem != 9 && completa(j.panela, c.prato)
+}
+
+pub fn serve(mut j: Jogo) {
+    if !pode_servir(j) { j.sons.push("nao"); return }
+    let b = j.escolhido.to_u64()
+    let c = j.bancos[b]
+    let feito = sabor(j.panela, j.quente)
+    let ganho = pagamento(c.prato, feito, c.alvo)
+    j.moedas += ganho
+    j.caixa += ganho
+    j.servidos += 1
+    j.ganhos.push(Ganho { x: 50.0 + b.to_f64() * 90.0, y: 60.0, t: 1.4, valor: ganho })
+    j.sons.push("moeda")
+    // Só um prato no ponto solta a língua do cliente.
+    let q = c.quem.to_u64()
+    if feito >= c.alvo && j.pistas[q] < 3 {
+        j.pistas[q] += 1
+        j.fala = c.quem * 10 + j.pistas[q]
+    }
+    j.bancos[b] = BANCO_VAZIO
+    limpa_panela(mut j)
+}
+
+pub fn pista(fala: i64) -> str {
+    match fala {
+        1 => "Fui o último a jantar com Damião. Ele nem tocou no prato. Só perguntava o que havia no fundo da masmorra.",
+        2 => "Ele procurava um ingrediente que muda quem o prova. Eu ri. Ogros riem de tudo que dá medo.",
+        3 => "Ontem ouvi alguém cantando lá embaixo. Era a música que ele cantava mexendo a sopa.",
+        11 => "Eu vi a lanterna dele descer, querida. Linda, quentinha. Desceu e não subiu mais.",
+        12 => "Achei um pedaço do avental dele. Não, não vou devolver. Já comi.",
+        _ => "Tem um monstro novo no fundo. Ele prova a comida antes de atacar e faz careta. Que monstro faz isso?",
+    }
+}
+
+pub fn dentro(e: Entrada, x: f64, y: f64, w: f64, h: f64) -> bool {
+    e.mx >= x && e.mx < x + w && e.my >= y && e.my < y + h
+}
+
+pub fn passo_jantar(mut j: Jogo, e: Entrada, dt: f64) {
+    passo_faiscas(mut j, dt)
+    j.tremor = std.f64.max(0.0, j.tremor - dt)
+    if j.fala > 0 {
+        if e.clique || e.segue { j.fala = 0 }
+        return
+    }
+    if e.clique {
+        for b in 0..2 {
+            if dentro(e, 8.0 + b.to_f64() * 90.0, 20.0, 86.0, 96.0) && j.bancos[b].quem != 9 {
+                j.escolhido = b.to_i64()
+                j.sons.push("tira")
+            }
+        }
+        for i in 0..6 {
+            if dentro(e, 8.0 + i.to_f64() * 30.0, 142.0, 28.0, 34.0) { j.mao = i.to_i64(); j.sons.push("tira") }
+        }
+        for c in 0..9 {
+            let col = (c % 3).to_f64()
+            let lin = (c / 3).to_f64()
+            if dentro(e, 208.0 + col * 30.0, 22.0 + lin * 30.0, 28.0, 28.0) { coloca(mut j, c.to_i64()) }
+        }
+        if dentro(e, 198.0, 130.0, 114.0, 22.0) { serve(mut j) }
+        else if dentro(e, 198.0, 157.0, 114.0, 18.0) && j.bancos[j.escolhido.to_u64()].quem != 9 {
+            let b = j.escolhido
+            perde_cliente(mut j, b)
+        }
+    }
+    despede_impacientes(mut j)
+    ocupa_bancos(mut j)
+    if j.fala == 0 && (acabou_jantar(j) || j.fama <= 0) { fecha_noite(mut j) }
+}
+
+pub fn fecha_noite(mut j: Jogo) {
+    // O que ficou na panela volta para a despensa.
+    for c in 0..9 {
+        if j.panela[c] != VAZIO { j.estoque[j.panela[c].to_u64()] += 1 }
+    }
+    j.panela = [VAZIO; 9]
+    // O que é comum estraga até amanhã. Dourado dura.
+    for i in 0..3 { j.estoque[i] = 0 }
+    j.t = 0.0
+    if j.fama <= 0 {
+        j.recorde = std.num.max(j.recorde, j.noite)
+        j.fase = .Fim
+        j.sons.push("queda")
+        return
+    }
+    if j.perdidos == 0 { j.fama = std.num.min(3, j.fama + 1) }
+    j.fase = .Resumo
+    j.sons.push("fim")
+}
+
+pub fn compra_faca(mut j: Jogo) {
+    if j.faca || j.moedas < PRECO_FACA { j.sons.push("nao"); return }
+    j.moedas -= PRECO_FACA
+    j.faca = true
+    j.sons.push("compra")
+}
+
+pub fn passo_resumo(mut j: Jogo, e: Entrada) {
+    if e.clique && dentro(e, 60.0, 92.0, 200.0, 40.0) { compra_faca(mut j) }
+    if e.segue || (e.clique && dentro(e, 100.0, 146.0, 120.0, 22.0)) {
+        j.noite += 1
+        comeca_caca(mut j)
+    }
+}
+
+pub fn recomeca(mut j: Jogo) {
+    let recorde = j.recorde
+    let semente = j.sorte >> 2
+    j = novo(semente)
+    j.recorde = recorde
+    comeca_caca(mut j)
+}
+
+pub fn passo(mut j: Jogo, e: Entrada, dt: f64) {
+    j.t += dt
+    match j.fase {
+        .Titulo => if e.clique || e.segue { comeca_caca(mut j); j.sons.push("porta") },
+        .Caca => passo_caca(mut j, e, dt),
+        .Jantar => passo_jantar(mut j, e, dt),
+        .Resumo => passo_resumo(mut j, e),
+        .Fim => if j.t > 0.6 && (e.clique || e.segue) { recomeca(mut j) },
+    }
+}

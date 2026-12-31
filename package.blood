@@ -1,0 +1,6 @@
+Package {
+    name: "cozinha"
+    version: "0.1.0"
+    entry: "cozinha.root"
+    ffi: Ffi { symbols: ["game_*"] }
+}

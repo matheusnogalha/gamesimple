@@ -1,0 +1,98 @@
+/// A panela de 9 espaços: ingredientes, receitas e a conta do sabor.
+///
+/// Um ingrediente é um número de 0 a 5. O resto da divisão por 3 diz o tipo
+/// (0 cogumelo, 1 tomate, 2 queijo), e de 3 em diante ele é dourado.
+namespace cozinha
+
+pub const VAZIO: i64 = 9
+pub const OURO: i64 = 2
+
+@derive(Copy)
+pub struct Receita {
+    cogumelo: i64
+    tomate: i64
+    queijo: i64
+    alvo: i64
+    preco: i64
+}
+
+pub fn receita(prato: i64) -> Receita {
+    match prato {
+        0 => Receita { cogumelo: 3, tomate: 0, queijo: 0, alvo: 12, preco: 10 },
+        1 => Receita { cogumelo: 0, tomate: 2, queijo: 2, alvo: 14, preco: 14 },
+        _ => Receita { cogumelo: 1, tomate: 1, queijo: 2, alvo: 13, preco: 16 },
+    }
+}
+
+pub fn nome_prato(prato: i64) -> str {
+    match prato {
+        0 => "Sopa da mata",
+        1 => "Pizza de caverna",
+        _ => "Fondue bravo",
+    }
+}
+
+pub fn nome_ingrediente(tipo: i64) -> str {
+    match tipo {
+        0 => "Cogumelo: vale 2, e +1 por cogumelo ao lado",
+        1 => "Tomate: vale 3, e -1 por tomate ao lado",
+        2 => "Queijo: vale 1, e +2 por tomate ao lado",
+        3 => "Cogumelo dourado: vale 4, e +1 por cogumelo ao lado",
+        4 => "Tomate dourado: vale 5, e -1 por tomate ao lado",
+        _ => "Queijo dourado: vale 3, e +2 por tomate ao lado",
+    }
+}
+
+/// Quantos vizinhos de cima, de baixo e dos lados são do tipo pedido.
+pub fn vizinhos(p: [i64; 9], casa: i64, tipo: i64) -> i64 {
+    let n: i64 = 0
+    let col = casa % 3
+    let lin = casa / 3
+    if col > 0 && e_tipo(p[(casa - 1).to_u64()], tipo) { n += 1 }
+    if col < 2 && e_tipo(p[(casa + 1).to_u64()], tipo) { n += 1 }
+    if lin > 0 && e_tipo(p[(casa - 3).to_u64()], tipo) { n += 1 }
+    if lin < 2 && e_tipo(p[(casa + 3).to_u64()], tipo) { n += 1 }
+    n
+}
+
+pub fn e_tipo(ingrediente: i64, tipo: i64) -> bool {
+    ingrediente != VAZIO && ingrediente % 3 == tipo
+}
+
+/// O sabor de uma casa. A casa quente vale em dobro.
+pub fn sabor_casa(p: [i64; 9], casa: i64, quente: i64) -> i64 {
+    let ing = p[casa.to_u64()]
+    if ing == VAZIO { return 0 }
+    let base: i64 = match ing % 3 {
+        0 => 2 + vizinhos(p, casa, 0),
+        1 => 3 - vizinhos(p, casa, 1),
+        _ => 1 + 2 * vizinhos(p, casa, 1),
+    }
+    let ouro: i64 = if ing >= 3 { OURO } else { 0 }
+    let total = std.num.max(0, base + ouro)
+    if casa == quente { total * 2 } else { total }
+}
+
+pub fn sabor(p: [i64; 9], quente: i64) -> i64 {
+    let s: i64 = 0
+    for c in 0..9 { s += sabor_casa(p, c.to_i64(), quente) }
+    s
+}
+
+pub fn quantos(p: [i64; 9], tipo: i64) -> i64 {
+    let n: i64 = 0
+    for c in 0..9 { if e_tipo(p[c], tipo) { n += 1 } }
+    n
+}
+
+/// A panela tem tudo que o prato pede?
+pub fn completa(p: [i64; 9], prato: i64) -> bool {
+    let r = receita(prato)
+    quantos(p, 0) >= r.cogumelo && quantos(p, 1) >= r.tomate && quantos(p, 2) >= r.queijo
+}
+
+/// Moedas por um prato: preço cheio e bônus se alcançou o alvo, metade se não.
+pub fn pagamento(prato: i64, feito: i64, alvo: i64) -> i64 {
+    let r = receita(prato)
+    if feito >= alvo { r.preco + (feito - alvo) } else { r.preco / 2 }
+}
