@@ -1,0 +1,120 @@
+/// Gerado por arte/mapa.py. Mude o mapa lá.
+namespace cozinha
+
+@derive(Copy)
+pub struct Ret { x: f64, y: f64, w: f64, h: f64 }
+
+@derive(Copy)
+pub struct Ponto { x: f64, y: f64 }
+
+@derive(Copy)
+pub struct Achado { tipo: i64, x: f64, y: f64 }
+
+pub const SOLIDOS: [Ret; 35] = [
+    Ret { x: -32.0, y: 0.0, w: 32.0, h: 432.0 },
+    Ret { x: 3200.0, y: 0.0, w: 32.0, h: 432.0 },
+    Ret { x: 0.0, y: 320.0, w: 864.0, h: 112.0 },
+    Ret { x: 208.0, y: 272.0, w: 64.0, h: 16.0 },
+    Ret { x: 320.0, y: 240.0, w: 64.0, h: 16.0 },
+    Ret { x: 432.0, y: 208.0, w: 48.0, h: 16.0 },
+    Ret { x: 640.0, y: 112.0, w: 80.0, h: 192.0 },
+    Ret { x: 720.0, y: 112.0, w: 48.0, h: 32.0 },
+    Ret { x: 768.0, y: 112.0, w: 96.0, h: 64.0 },
+    Ret { x: 816.0, y: 176.0, w: 48.0, h: 48.0 },
+    Ret { x: 768.0, y: 224.0, w: 96.0, h: 80.0 },
+    Ret { x: 864.0, y: 320.0, w: 480.0, h: 112.0 },
+    Ret { x: 960.0, y: 272.0, w: 64.0, h: 16.0 },
+    Ret { x: 1072.0, y: 240.0, w: 64.0, h: 16.0 },
+    Ret { x: 1152.0, y: 288.0, w: 48.0, h: 32.0 },
+    Ret { x: 1232.0, y: 0.0, w: 144.0, h: 224.0 },
+    Ret { x: 1344.0, y: 320.0, w: 32.0, h: 16.0 },
+    Ret { x: 1424.0, y: 320.0, w: 176.0, h: 16.0 },
+    Ret { x: 1344.0, y: 384.0, w: 160.0, h: 48.0 },
+    Ret { x: 1504.0, y: 336.0, w: 96.0, h: 96.0 },
+    Ret { x: 1328.0, y: 336.0, w: 16.0, h: 96.0 },
+    Ret { x: 1408.0, y: 352.0, w: 16.0, h: 32.0 },
+    Ret { x: 1472.0, y: 272.0, w: 48.0, h: 16.0 },
+    Ret { x: 1648.0, y: 288.0, w: 32.0, h: 144.0 },
+    Ret { x: 1776.0, y: 272.0, w: 32.0, h: 160.0 },
+    Ret { x: 1936.0, y: 112.0, w: 96.0, h: 16.0 },
+    Ret { x: 1984.0, y: 288.0, w: 16.0, h: 144.0 },
+    Ret { x: 2048.0, y: 320.0, w: 384.0, h: 112.0 },
+    Ret { x: 2128.0, y: 272.0, w: 64.0, h: 16.0 },
+    Ret { x: 2224.0, y: 224.0, w: 64.0, h: 16.0 },
+    Ret { x: 2320.0, y: 272.0, w: 48.0, h: 48.0 },
+    Ret { x: 2432.0, y: 320.0, w: 352.0, h: 112.0 },
+    Ret { x: 2480.0, y: 0.0, w: 128.0, h: 304.0 },
+    Ret { x: 2640.0, y: 0.0, w: 112.0, h: 224.0 },
+    Ret { x: 2992.0, y: 192.0, w: 208.0, h: 240.0 },
+]
+
+pub const RACHADAS: [Ret; 3] = [
+    Ret { x: 1264.0, y: 224.0, w: 32.0, h: 96.0 },
+    Ret { x: 1376.0, y: 320.0, w: 48.0, h: 16.0 },
+    Ret { x: 2688.0, y: 224.0, w: 32.0, h: 96.0 },
+]
+
+pub const VENTOS: [Ret; 2] = [
+    Ret { x: 1856.0, y: 80.0, w: 48.0, h: 320.0 },
+    Ret { x: 2848.0, y: 128.0, w: 64.0, h: 272.0 },
+]
+
+pub const AGUAS: [Ret; 2] = [
+    Ret { x: 1600.0, y: 368.0, w: 448.0, h: 64.0 },
+    Ret { x: 2784.0, y: 368.0, w: 208.0, h: 64.0 },
+]
+
+pub const ACHADOS: [Achado; 34] = [
+    Achado { tipo: 0, x: 176.0, y: 304.0 },
+    Achado { tipo: 0, x: 232.0, y: 256.0 },
+    Achado { tipo: 2, x: 344.0, y: 224.0 },
+    Achado { tipo: 0, x: 400.0, y: 304.0 },
+    Achado { tipo: 2, x: 456.0, y: 192.0 },
+    Achado { tipo: 0, x: 528.0, y: 304.0 },
+    Achado { tipo: 0, x: 576.0, y: 304.0 },
+    Achado { tipo: 0, x: 688.0, y: 313.6 },
+    Achado { tipo: 0, x: 816.0, y: 313.6 },
+    Achado { tipo: 3, x: 744.0, y: 240.0 },
+    Achado { tipo: 5, x: 803.2, y: 208.0 },
+    Achado { tipo: 1, x: 912.0, y: 304.0 },
+    Achado { tipo: 2, x: 984.0, y: 256.0 },
+    Achado { tipo: 1, x: 1056.0, y: 304.0 },
+    Achado { tipo: 2, x: 1104.0, y: 224.0 },
+    Achado { tipo: 1, x: 1200.0, y: 304.0 },
+    Achado { tipo: 2, x: 1176.0, y: 272.0 },
+    Achado { tipo: 1, x: 1312.0, y: 304.0 },
+    Achado { tipo: 4, x: 1368.0, y: 368.0 },
+    Achado { tipo: 1, x: 1448.0, y: 304.0 },
+    Achado { tipo: 4, x: 1480.0, y: 368.0 },
+    Achado { tipo: 2, x: 1496.0, y: 256.0 },
+    Achado { tipo: 0, x: 1552.0, y: 304.0 },
+    Achado { tipo: 2, x: 1664.0, y: 272.0 },
+    Achado { tipo: 2, x: 1736.0, y: 208.0 },
+    Achado { tipo: 2, x: 1792.0, y: 256.0 },
+    Achado { tipo: 5, x: 1880.0, y: 144.0 },
+    Achado { tipo: 5, x: 1952.0, y: 96.0 },
+    Achado { tipo: 0, x: 1992.0, y: 272.0 },
+    Achado { tipo: 1, x: 2080.0, y: 304.0 },
+    Achado { tipo: 2, x: 2160.0, y: 256.0 },
+    Achado { tipo: 3, x: 2256.0, y: 208.0 },
+    Achado { tipo: 1, x: 2288.0, y: 304.0 },
+    Achado { tipo: 0, x: 2368.0, y: 304.0 },
+]
+
+pub const LEMBRANCAS: [Ponto; 3] = [
+    Ponto { x: 792.0, y: 208.0 },
+    Ponto { x: 1448.0, y: 372.8 },
+    Ponto { x: 2008.0, y: 96.0 },
+]
+
+pub const ENCONTROS: [Ponto; 3] = [
+    Ponto { x: 496.0, y: 318.4 },
+    Ponto { x: 1016.0, y: 318.4 },
+    Ponto { x: 1560.0, y: 318.4 },
+]
+
+pub const PORTA: Ret = Ret { x: 2400.0, y: 0.0, w: 32.0, h: 320.0 }
+pub const OLHO: Ponto = Ponto { x: 3120.0, y: 190.4 }
+pub const CARROCA: Ponto = Ponto { x: 96.0, y: 318.4 }
+pub const MUNDO_L: f64 = 3200.0
+pub const MUNDO_A: f64 = 432.0

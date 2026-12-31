@@ -1,27 +1,26 @@
-# Cozinha dos monstros
+# O vale que acorda
 
-Protótipo de um jogo em que você caça ingredientes vivos numa masmorra, volta antes do gongo do jantar e cozinha para monstros. As regras são escritas em [Blood](https://github.com/anomalyco/blood) e rodam no navegador por WebAssembly.
+Jogo de plataforma e culinária, com a lógica toda em [Blood](https://github.com/anomalyco/blood) e uma página que só pinta, toca e lê o teclado.
 
-Para jogar, abra `site/index.html` no navegador do computador.
+## Montar
 
-## Arquivos
+    python3 -m pip install numpy pillow
+    ferramentas/montar.sh      # gera site/index.html, um arquivo só
 
-| Arquivo | O que tem |
-|---|---|
-| `panela.blood` | Ingredientes, receitas e a conta do sabor |
-| `jogo.blood` | Caçada, jantar, compra da faca e noites |
-| `tela.blood` | O que aparece em cada tela, como comandos de desenho |
-| `web.blood` | Ponte entre o jogo e o navegador |
-| `jogo_tests.blood` | Testes das regras, com um robô que joga a caçada |
-| `pagina/modelo.html` | Página que pinta os comandos, toca os sons e lê teclado e mouse |
+A arte é pintada por código. Depois de mudar o mapa ou uma figura: `python3 arte/pintar.py` (ou só uma parte, como `python3 arte/pintar.py terreno`).
 
-## Mexer no jogo
+## Onde está cada coisa
 
-Precisa do Blood 0.0.28, Clang 16 ou mais novo, `wasm-ld` e Python 3.
+| Arquivo | O que faz |
+| --- | --- |
+| `arte/mapa.py` | O mapa do vale, em blocos. Gera `mapa.blood`. |
+| `arte/pintar.py` | Céus, gigante, terreno e figuras. |
+| `jogo.blood` | Estado e ordem dos dias. |
+| `vale.blood` | Corpo, máscaras, ingredientes e a fome. |
+| `mesa.blood` | O jantar e o que ele muda amanhã. |
+| `historia.blood` | Todas as falas. |
+| `tela.blood` | Lista de comandos de desenho. |
+| `web.blood` | Ponte com o navegador. |
+| `pagina/modelo.html` | Pintura, som, música e teclado. |
 
-```sh
-blood test
-./ferramentas/montar.sh   # recria site/index.html
-```
-
-O Blood ainda é pré-alfa e muda sem manter compatibilidade, então use a versão 0.0.28 ou migre com `blood rewrite`.
+O protótipo anterior, a cozinha na masmorra, está no commit `cc832d8`.

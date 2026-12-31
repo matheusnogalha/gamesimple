@@ -1,0 +1,228 @@
+/// Tudo o que se diz no primeiro capítulo.
+///
+/// A regra deste arquivo: ninguém explica o que os amigos são. Só deixa sinais: o lenço igual,
+/// a lembrança que dois têm, a frase que um termina pelo outro.
+namespace cozinha
+
+pub fn abertura(mut j: Jogo) {
+    fala(mut j, "", "O gongo tocou, e o vale começou hoje de novo.")
+    fala(mut j, "", "A sopa voltou para a horta. As pegadas voltaram para os pés. Só Pimenta ficou com ontem na cabeça.")
+    fala(mut j, "rosto", "Hoje tem jantar. Quem cozinha sempre tem lugar na mesa.")
+    fala(mut j, "rosto", "Preciso encher a cesta antes de escurecer.")
+}
+
+pub fn encontro(mut j: Jogo, i: i64) {
+    match i {
+        0 => {
+            fala(mut j, "ossinho", "Não pisa! Tem gente aqui embaixo.")
+            fala(mut j, "rosto", "Desculpa. Você está se escondendo de quem?")
+            fala(mut j, "ossinho", "Ainda não sei. É melhor já estar escondido quando eu souber.")
+            fala(mut j, "ossinho", "Meu nome é Ossinho. Você vai entrar nas raízes? Leva a minha cara. Com ela a gente cabe em qualquer aperto.")
+            fala(mut j, "mascara0", "Máscara de Ossinho. Tecla 1 põe e tira. Passa em vãos baixos, corre e pula de parede em parede.")
+            fala(mut j, "mascara0", "Toda máscara cansa. Cogumelos devolvem o fôlego desta.")
+        }
+        1 => {
+            fala(mut j, "grumo", "Essa cesta está pesada. Me dá.")
+            fala(mut j, "rosto", "Eu aguento.")
+            fala(mut j, "grumo", "Eu sei que aguenta. Não foi isso que eu perguntei.")
+            fala(mut j, "grumo", "Sou Grumo. Lá na pedreira tem parede que só escuta quem empurra. Leva a minha cara.")
+            fala(mut j, "mascara1", "Máscara de Grumo. Tecla 2. A ação (Shift ou X) derruba pedra rachada. No ar, ele cai com tudo e abre o chão.")
+            fala(mut j, "mascara1", "Brasas devolvem o fôlego dela.")
+        }
+        _ => {
+            fala(mut j, "traca", "Chegou bem na hora em que acendem as janelas.")
+            fala(mut j, "rosto", "Você está esperando alguém?")
+            fala(mut j, "traca", "Estou. Esqueci quem. Continuo porque alguém tem que continuar.")
+            fala(mut j, "traca", "Dona Traça, prazer. O lago é largo demais para quem só tem pés. Leva a minha cara.")
+            fala(mut j, "mascara2", "Máscara de Dona Traça. Tecla 3. Segure o pulo para planar. Nas colunas de vento, ela sobe.")
+            fala(mut j, "mascara2", "Mel devolve o fôlego dela. E no ar, cada troca de máscara dá um impulso.")
+        }
+    }
+}
+
+/// Nos outros dias, eles não se lembram dela.
+pub fn reencontro(mut j: Jogo, i: i64) {
+    let par = j.dia % 3
+    let s: str = match i {
+        0 => match par {
+            0 => "Eu não te conheço. Mas eu já guardei um lugar aqui embaixo.",
+            1 => "Você pisa igual a mim. Bem de leve.",
+            _ => "Essa máscara parece comigo. Quem te deu?",
+        },
+        1 => match par {
+            0 => "Moça, essa cesta está pesada. Já falei isso?",
+            1 => "Bonito lenço. O meu eu não sei de onde veio.",
+            _ => "Acordei com o ombro doendo. O que foi que eu carreguei?",
+        },
+        _ => match par {
+            0 => "Demorou hoje. Não me pergunte como eu sei.",
+            1 => "Sonhei com uma janela. Você estava do lado de dentro.",
+            _ => "Você tem cara de quem espera. Eu reconheço.",
+        },
+    }
+    balao(mut j, nome(i + 1), s)
+}
+
+pub fn conta_lembranca(mut j: Jogo, i: i64) {
+    match i {
+        0 => {
+            fala(mut j, "", "Uma lembrança. Não parece ser de ninguém do vale.")
+            fala(mut j, "", "Uma criança debaixo de uma mesa. Lá em cima, dois adultos falam baixo, do jeito que se fala quando é grave.")
+            fala(mut j, "", "Ela prende a respiração. Conta até dez. Alguma coisa pequena e quente conta junto.")
+            fala(mut j, "rosto", "Os dias recomeçam, mas isto ficou na minha mão.")
+        }
+        1 => {
+            fala(mut j, "", "A mesma criança, com uma panela maior do que ela.")
+            fala(mut j, "", "Ninguém pediu. Mas a casa estava com fome, e ela descobriu que, de prato cheio, as pessoas ficam.")
+            fala(mut j, "", "A panela ia cair. Um ombro enorme apareceu por baixo.")
+            fala(mut j, "rosto", "Eu conheço esse peso.")
+        }
+        _ => {
+            fala(mut j, "", "Uma janela acesa. Quatro pratos na mesa, três já frios.")
+            fala(mut j, "", "Ele disse que voltava antes da janta. Disse da porta, com o chapéu de cozinheiro na mão.")
+            fala(mut j, "", "Na vidraça, uma mariposa bate de leve. Fica ali a noite inteira, para a criança não esperar sozinha.")
+            fala(mut j, "rosto", "Ele não disse de que dia.")
+        }
+    }
+}
+
+pub fn lembranca_fria(j: Jogo, i: i64) -> str {
+    if j.lembrou_hoje { return "Uma lembrança por dia. Mais do que isso não cabe em mim." }
+    if i == 1 { "Está fria. Talvez esquente se Grumo dormir de barriga cheia." } else { "Está fria. Talvez esquente se Dona Traça dormir de barriga cheia." }
+}
+
+pub fn porta_fechada(tem: i64) -> str {
+    match tem {
+        0 => "Três marcas na porta, do tamanho de três lembranças. Não tenho nenhuma.",
+        1 => "A porta tem três marcas. Uma já esquentou.",
+        2 => "Falta uma lembrança para esta porta.",
+        _ => "As três marcas esquentaram. Mas já é quase noite, e tem gente me esperando para jantar.",
+    }
+}
+
+pub fn abre_porta(mut j: Jogo) {
+    fala(mut j, "", "As três lembranças entram nas três marcas. A porta não range. Suspira.")
+    fala(mut j, "rosto", "Tem alguém respirando do outro lado.")
+}
+
+pub fn apresenta_fera(mut j: Jogo) {
+    fala(mut j, "", "Ontem faltou um prato. Hoje, alguma coisa com fome desceu a colina.")
+    match j.fera.quem {
+        0 => fala(mut j, "rosto", "Ossinho? Essas orelhas são as dele. Os olhos, não."),
+        1 => fala(mut j, "rosto", "Grumo? Esse ombro é o dele. Os olhos, não."),
+        _ => fala(mut j, "rosto", "Dona Traça? As asas são as dela. Os olhos, não."),
+    }
+    fala(mut j, "mascara${j.fera.quem}", "Na fome não se bate. Quando ela chegar bem perto, ponha a máscara dela (tecla ${j.fera.quem + 1}).")
+}
+
+pub fn fala_abraco(mut j: Jogo, quem: i64) {
+    match quem {
+        0 => balao(mut j, "ossinho", "Achei que você tinha me deixado no escuro."),
+        1 => balao(mut j, "grumo", "Eu não queria quebrar nada. Eu só queria jantar."),
+        _ => balao(mut j, "traca", "Você veio. Mesmo eu estando assim."),
+    }
+}
+
+// ── a mesa ─────────────────────────────────────────────────────────────────
+
+pub fn abre_mesa(mut j: Jogo) {
+    let c = conhecidos(j)
+    if c == 0 {
+        fala(mut j, "", "A mesa tem quatro lugares. Hoje, só o vento sentou.")
+        return
+    }
+    let l = lembrancas(j)
+    if j.presente {
+        fala(mut j, "", "Quando Pimenta chega com a panela, já existe um prato na mesa. Está quente. Está no lugar dela.")
+        fala(mut j, "rosto", "Quem fez isso?")
+        fala(mut j, "ossinho", "A gente contou os lugares.")
+        fala(mut j, "grumo", "Você serve todo mundo e come em pé, no fogão.")
+        fala(mut j, "rosto", "Mas eu ainda não fiz nada hoje.")
+        fala(mut j, "traca", "Pois é. Senta.")
+        return
+    }
+    if l > j.lembrancas_ditas {
+        if j.ultima == 2 {
+            fala(mut j, "traca", "Ele prometeu voltar antes da janta.")
+            fala(mut j, "rosto", "Eu não te contei essa lembrança.")
+            fala(mut j, "traca", "Não? Então quem me contou?")
+        } else if j.ultima == 1 {
+            fala(mut j, "grumo", "Aquela panela pesava. Ainda sinto no ombro.")
+            fala(mut j, "rosto", "Que panela, Grumo?")
+            fala(mut j, "grumo", "Não sei. Uma de quando eu era menor.")
+        } else {
+            fala(mut j, "ossinho", "Sonhei com uma mesa. Vista de baixo.")
+            fala(mut j, "rosto", "Eu achei uma lembrança assim hoje.")
+            fala(mut j, "ossinho", "Você também contou até dez?")
+        }
+        return
+    }
+    if j.jejum >= 2 {
+        fala(mut j, nome(primeiro(j) + 1), "Você nunca se senta com a gente.")
+        fala(mut j, "rosto", "Eu como depois.")
+        return
+    }
+    match j.dia % 3 {
+        1 => {
+            fala(mut j, "", "A noite cai. Quem Pimenta encontrou no caminho aparece para jantar, como se fosse a primeira vez.")
+            fala(mut j, "rosto", "Tem três pratos na panela, se a cesta ajudar. Vamos ver quem está com fome.")
+        }
+        2 => {
+            fala(mut j, nome(primeiro(j) + 1), "Tem um cheiro bom aqui. Cheiro de quando alguém fica.")
+            fala(mut j, "rosto", "Então fica.")
+        }
+        _ => {
+            fala(mut j, nome(primeiro(j) + 1), "Se a comida saísse ruim, você ainda chamava a gente?")
+            fala(mut j, "rosto", "Se saísse ruim, vocês ainda vinham?")
+        }
+    }
+}
+
+pub fn primeiro(j: Jogo) -> i64 {
+    for i in 0..3 { if j.tem[i] { return i.to_i64() } }
+    0
+}
+
+pub fn fecha_mesa(mut j: Jogo) {
+    let faltou = false
+    for i in 0..3 {
+        if !j.tem[i] || j.porcoes[i] > 0 || faltou { continue }
+        faltou = true
+        match i.to_i64() {
+            0 => fala(mut j, "ossinho", "Não tem problema. Eu nem estava aqui."),
+            1 => fala(mut j, "grumo", "Tudo bem. Eu aguento. Eu sempre aguento."),
+            _ => fala(mut j, "traca", "Eu espero mais um pouco. É o que eu sei fazer."),
+        }
+    }
+    if j.presente {
+        fala(mut j, "", "Pimenta come devagar. Ninguém pede mais nada a ela.")
+        fala(mut j, "rosto", "Amanhã vocês não vão lembrar disto.")
+        fala(mut j, "grumo", "Então lembra por nós.")
+    } else if j.porcoes[3] > 0 {
+        fala(mut j, "", "Pimenta puxa a cadeira. A comida tem gosto. Ela tinha se esquecido.")
+    } else if !faltou && conhecidos(j) > 0 {
+        fala(mut j, "", "Todos comem. Pimenta lava a panela e raspa o fundo com a colher, de pé.")
+    }
+    fala(mut j, "", "Debaixo do vale, alguém muito grande abre os olhos.")
+}
+
+pub fn amanhece(mut j: Jogo) {
+    if j.dia == 2 {
+        fala(mut j, "rosto", "De novo hoje. Mas as máscaras ficaram no meu bolso, e o que eu lembro ficou comigo.")
+        conversa(mut j, .Nada)
+    } else if j.lembrancas_ditas == 3 {
+        balao(mut j, "pimenta", "Três lembranças. A porta depois do lago vai me ouvir.")
+    } else if j.cansaco >= 2 {
+        balao(mut j, "pimenta", "Estou cansada. O dia ficou mais curto, ou fui eu?")
+    }
+}
+
+pub fn fala_do_olho(mut j: Jogo) {
+    fala(mut j, "", "O chão pisca.")
+    fala(mut j, "gigante", "Faz tempo que ninguém sobe até aqui.")
+    fala(mut j, "rosto", "Eu subo todo dia. É você que não lembra.")
+    fala(mut j, "gigante", "Lembro do cheiro. Sopa. Alguém punha a mesa e olhava para a porta.")
+    fala(mut j, "gigante", "Me diz, menina. Quantos lugares tem a sua mesa?")
+    fala(mut j, "rosto", "Quatro.")
+    fala(mut j, "gigante", "E quantas pessoas sentam?")
+}

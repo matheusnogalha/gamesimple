@@ -1,0 +1,85 @@
+/// A mesa: três pratos no máximo, e até quatro bocas. Quem fica sem?
+namespace cozinha
+
+pub fn senta(mut j: Jogo) {
+    j.porcoes = [0; 4]
+    j.forma = 0
+    j.balao_t = 0.0
+    muda(mut j, .Mesa)
+    j.presente = lembrancas(j) == 3 && j.lembrancas_ditas < 3
+    if j.presente { j.porcoes[3] = 1 }
+    abre_mesa(mut j)
+    conversa(mut j, .Servir)
+}
+
+pub fn servidos(j: Jogo) -> i64 {
+    let dado: i64 = if j.presente { 1 } else { 0 }
+    j.porcoes[0] + j.porcoes[1] + j.porcoes[2] + j.porcoes[3] - dado
+}
+
+pub fn na_mesa(j: Jogo, i: i64) -> bool { i == 3 || (i >= 0 && i < 3 && j.tem[i.to_u64()]) }
+
+/// O centro da cadeira `i` na tela.
+pub fn cadeira(i: i64) -> f64 { 66.0 + i.to_f64() * 116.0 }
+
+pub fn bota_prato(mut j: Jogo, i: i64) {
+    if servidos(j) >= pratos(j) || (i == 3 && j.presente) {
+        j.sons.push("nao")
+        return
+    }
+    j.porcoes[i.to_u64()] += 1
+    j.sons.push("prato")
+}
+
+pub fn tira_prato(mut j: Jogo, i: i64) {
+    let minimo: i64 = if i == 3 && j.presente { 1 } else { 0 }
+    if j.porcoes[i.to_u64()] <= minimo { return }
+    j.porcoes[i.to_u64()] -= 1
+    j.sons.push("vira")
+}
+
+pub fn passo_mesa(mut j: Jogo, e: Entrada) {
+    let anda: i64 = if e.t_dir { 1 } else if e.t_esq { -1 } else { 0 }
+    if anda != 0 {
+        let k = j.escolha + anda
+        while k > 0 && k < 3 && !na_mesa(j, k) { k += anda }
+        if na_mesa(j, k) { j.escolha = k }
+        j.sons.push("vira")
+    }
+    if e.t_cima || e.t_pulo { bota_prato(mut j, j.escolha) }
+    if e.t_baixo { tira_prato(mut j, j.escolha) }
+    if e.t_clique {
+        for i in 0..4 {
+            let k = i.to_i64()
+            if !na_mesa(j, k) || std.f64.abs(e.mx - cadeira(k)) > 54.0 || e.my < 60.0 || e.my > 226.0 { continue }
+            j.escolha = k
+            if e.my > 200.0 && e.mx < cadeira(k) { tira_prato(mut j, k) } else { bota_prato(mut j, k) }
+        }
+        if e.my > 236.0 && std.f64.abs(e.mx - 240.0) < 70.0 { serve(mut j) }
+    } else if e.t_segue && !e.t_pulo {
+        serve(mut j)
+    }
+}
+
+/// Entrega os pratos: decide o fôlego e a fome de amanhã.
+pub fn serve(mut j: Jogo) {
+    for i in 0..3 {
+        if !j.tem[i] { continue }
+        let p = j.porcoes[i]
+        if p > 0 { j.saciado[i] = true }
+        j.folego[i] = if p == 0 { 0.35 } else { 0.3 + p.to_f64() * 0.7 }
+        j.fome[i] = if p == 0 { j.fome[i] + 1 } else { 0 }
+    }
+    j.descanso = j.porcoes[3] > 0
+    if j.descanso {
+        j.cansaco = 0
+        j.jejum = 0
+    } else {
+        j.cansaco = std.num.min(3, j.cansaco + 1)
+        j.jejum += 1
+    }
+    j.sons.push("brinde")
+    fecha_mesa(mut j)
+    j.lembrancas_ditas = lembrancas(j)
+    conversa(mut j, .Amanhecer)
+}

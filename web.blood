@@ -2,16 +2,18 @@
 namespace cozinha
 
 @export("game_new")
-pub fn game_new(semente: u32) -> u64 { std.hot.box_new(novo(semente.to_u64())) }
+pub fn game_new(_semente: u32) -> u64 { std.hot.box_new(novo()) }
 
-/// Teclas: 1 cima, 2 baixo, 4 esquerda, 8 direita, 16 cortar, 32 esquivar, 64 clique, 128 continuar,
-/// 256 ponteiro em uso.
+/// Teclas: 1 cima, 2 baixo, 4 esquerda, 8 direita, 16 pulo, 32 ação, 64 clique, 128 continuar,
+/// 256, 512 e 1024 as máscaras, 2048 máscara anterior, 4096 próxima.
 /// O ponteiro vem em décimos de pixel. Devolve quantos bytes escreveu em `out`.
 @export("game_frame")
 pub fn game_frame(jogo: u64, ms: i32, teclas: u32, mx: i32, my: i32, mut out: [u8]) -> u32 {
     let r = std.hot.try_with_box_mut<Jogo, u32>(jogo) { mut j =>
-        let dt = std.f64.clamp(ms.to_f64() / 1000.0, 0.0, 0.05)
-        passo(mut j, entrada(teclas, mx, my), dt)
+        let dt = std.f64.clamp(ms.to_f64() / 1000.0, 0.0, 0.034)
+        let e = entrada(j.antes, teclas, mx, my)
+        j.antes = teclas
+        passo(mut j, e, dt)
         let t = Tela { b: std.bytes.Bytes.with_capacity(8192) }
         desenha(mut j, mut t)
         let v = t.b.view_of()
@@ -22,15 +24,22 @@ pub fn game_frame(jogo: u64, ms: i32, teclas: u32, mx: i32, my: i32, mut out: [u
     r ?? 0
 }
 
-pub fn entrada(teclas: u32, mx: i32, my: i32) -> Entrada {
+pub fn entrada(antes: u32, teclas: u32, mx: i32, my: i32) -> Entrada {
+    let toque = teclas & ~antes
+    let troca: i64 = if toque & 256 != 0 { 1 } else if toque & 512 != 0 { 2 } else if toque & 1024 != 0 { 3 }
+        else if toque & 2048 != 0 { 4 } else if toque & 4096 != 0 { 5 } else { 0 }
     Entrada {
         dx: eixo(teclas, 8) - eixo(teclas, 4),
-        dy: eixo(teclas, 2) - eixo(teclas, 1),
-        corta: teclas & 16 != 0,
-        desvia: teclas & 32 != 0,
-        clique: teclas & 64 != 0,
-        segue: teclas & 128 != 0,
-        aponta: teclas & 256 != 0,
+        segura_pulo: teclas & 16 != 0,
+        t_pulo: toque & 16 != 0,
+        t_acao: toque & 32 != 0,
+        t_segue: toque & 128 != 0,
+        t_clique: toque & 64 != 0,
+        t_cima: toque & 1 != 0,
+        t_baixo: toque & 2 != 0,
+        t_esq: toque & 4 != 0,
+        t_dir: toque & 8 != 0,
+        t_troca: troca,
         mx: mx.to_f64() / 10.0,
         my: my.to_f64() / 10.0,
     }

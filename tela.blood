@@ -1,19 +1,22 @@
 /// Desenha o jogo como uma lista de comandos de texto, um por linha.
 ///
-/// A página lê cada linha e pinta na tela. As medidas são da tela de 320x180.
-///   F cenario camera faca         fundo da fase
-///   S nome x y escala vira        figura centrada em x, com os pés em y
-///   Q x y w h raio cor            retângulo arredondado
-///   C x y raio cor                círculo
-///   A x y angulo progresso        arco da faca (angulo em milésimos de radiano)
-///   T tamanho alinha cor x y ...  texto (alinha: l, c ou r)
-///   W tamanho cor x y largura ... texto que quebra linha
-///   K x y                         tremor da tela
-///   L x y                         escuro da masmorra, com luz em volta de Pimenta
-///   E som                         toca um som
+/// A página lê cada linha e pinta na tela de 480x270.
+///   V camx camy hora x y forma   o vale: câmera, hora do dia (0 a 1000) e onde está Pimenta
+///   S nome x y escala vira alfa  figura com os pés em (x, y); alfa de 0 a 100
+///   G x y w h                    água            N x y w h   coluna de vento
+///   Q x y w h raio cor           retângulo       C x y raio cor   círculo
+///   R x y raio cor               anel            H x y raio cor   brilho
+///   T tamanho alinha cor x y ... texto           W tamanho cor x y largura ...   texto que quebra linha
+///   U letras tamanho cor x y largura ...  texto que aparece aos poucos
+///   K forca    tremor            D alfa cor      cobre a tela
+///   P tipo x y partículas, no mundo              E som
 namespace cozinha
 
 pub struct Tela { b: std.bytes.Bytes }
+
+pub const CLARO: str = "#fff3dc"
+pub const OURO: str = "#ffd27a"
+pub const APAGADO: str = "#b9a9b4"
 
 pub fn linha(mut t: Tela, s: str) {
     t.b.push_str(s)
@@ -22,300 +25,345 @@ pub fn linha(mut t: Tela, s: str) {
 
 pub fn n(x: f64) -> i64 { std.f64.round(x).to_i64() }
 
-pub fn figura(mut t: Tela, nome: str, x: f64, y: f64, escala: i64, vira: bool) {
+pub fn figura(mut t: Tela, nome: str, x: f64, y: f64, escala: i64, vira: bool, alfa: i64) {
     let v: i64 = if vira { 1 } else { 0 }
-    linha(mut t, "S ${nome} ${n(x)} ${n(y)} ${escala} ${v}")
+    linha(mut t, "S ${nome} ${n(x)} ${n(y)} ${escala} ${v} ${alfa}")
 }
 
 pub fn caixa(mut t: Tela, x: f64, y: f64, w: f64, h: f64, raio: i64, cor: str) {
     linha(mut t, "Q ${n(x)} ${n(y)} ${n(w)} ${n(h)} ${raio} ${cor}")
 }
 
-pub fn circulo(mut t: Tela, x: f64, y: f64, raio: i64, cor: str) {
-    linha(mut t, "C ${n(x)} ${n(y)} ${raio} ${cor}")
-}
-
 pub fn texto(mut t: Tela, tam: i64, alinha: str, cor: str, x: f64, y: f64, s: str) {
     linha(mut t, "T ${tam} ${alinha} ${cor} ${n(x)} ${n(y)} ${s}")
 }
 
-pub fn nome_figura(tipo: i64) -> str {
+pub fn ingrediente(tipo: i64) -> str {
     match tipo {
         0 => "cogumelo",
-        1 => "tomate",
-        2 => "queijo",
-        3 => "cogumelo_ouro",
-        4 => "tomate_ouro",
-        _ => "queijo_ouro",
+        1 => "brasa",
+        2 => "mel",
+        3 => "cogumelo_raro",
+        4 => "brasa_raro",
+        _ => "mel_raro",
     }
 }
 
-pub fn cor_tipo(tipo: i64) -> str {
-    match tipo {
-        0 => "#e2a06a",
-        1 => "#f0503c",
-        2 => "#ffd257",
-        _ => "#fff3dc",
+pub fn cor_mascara(i: i64) -> str {
+    match i {
+        0 => "#e8a56c",
+        1 => "#9cc487",
+        _ => "#f0a8c0",
     }
 }
 
 pub fn desenha(mut j: Jogo, mut t: Tela) {
     match j.fase {
         .Titulo => tela_titulo(j, mut t),
-        .Caca => tela_caca(mut j, mut t),
-        .Jantar => tela_jantar(j, mut t),
-        .Resumo => tela_resumo(j, mut t),
+        .Vale => tela_vale(j, mut t),
+        .Gongo => {
+            tela_vale(j, mut t)
+            let a = std.f64.clamp((j.fase_t - 0.4) * 60.0, 0.0, 100.0)
+            linha(mut t, "D ${n(a)} #0b0818")
+            if j.fase_t > 0.6 { texto(mut t, 20, "c", OURO, 240.0, 120.0, "O gongo. Hora do jantar.") }
+        }
+        .Mesa => tela_mesa(j, mut t),
+        .Manha => tela_manha(j, mut t),
         .Fim => tela_fim(j, mut t),
     }
+    if j.falas.len() > 0 { tela_conversa(j, mut t) }
+    if j.clarao > 0.0 { linha(mut t, "D ${n(std.f64.min(1.0, j.clarao) * 90.0)} #fff3dc") }
+    if j.tremor > 0.0 { linha(mut t, "K ${n(std.f64.min(1.0, j.tremor * 2.0) * 4.0)}") }
     for i in 0..j.sons.len() { linha(mut t, "E ${j.sons[i]}") }
+    for i in 0..j.efeitos.len() { linha(mut t, "P ${j.efeitos[i]}") }
     j.sons.clear()
+    j.efeitos.clear()
 }
 
 pub fn tela_titulo(j: Jogo, mut t: Tela) {
-    linha(mut t, "F cozinha 0 0")
-    let pulo = std.f64.abs(std.f64.sin(j.t * 3.0)) * 4.0
-    figura(mut t, "grumo", 66.0, 138.0, 3, false)
-    figura(mut t, "traca", 254.0, 134.0 - pulo, 3, true)
-    figura(mut t, "pimenta", 160.0, 140.0 - pulo / 2.0, 3, false)
-    texto(mut t, 38, "c", "#fff3dc", 160.0, 8.0, "Cozinha dos monstros")
-    texto(mut t, 9, "c", "#ffd257", 160.0, 45.0, "Cace o jantar. Volte antes do gongo.")
-    caixa(mut t, 100.0, 148.0, 120.0, 22.0, 5, "#f0503c")
-    texto(mut t, 11, "c", "#fff3dc", 160.0, 153.0, "Descer à masmorra")
+    linha(mut t, "V 0 130 560 0 0 0")
+    figura(mut t, "pimenta_para", 178.0, 190.0, 1, false, 100)
+    texto(mut t, 40, "c", CLARO, 240.0, 34.0, "O vale que acorda")
+    texto(mut t, 12, "c", OURO, 240.0, 78.0, "Primeiro capítulo: quatro lugares")
+    let a = std.f64.sin(j.t * 3.0)
+    texto(mut t, 12, "c", if a > -0.4 { CLARO } else { APAGADO }, 240.0, 226.0, "Aperte Enter ou clique para começar")
+    texto(mut t, 9, "c", APAGADO, 240.0, 246.0, "Setas ou A e D andam. Espaço pula. Shift ou X age. 1, 2 e 3 trocam de máscara.")
 }
 
-pub fn coracoes(mut t: Tela, x: f64, y: f64, cheios: i64, todos: i64, nome: str) {
-    let vazio = "${nome}_vazio"
-    for i in 0..todos {
-        let px = x + i.to_f64() * 11.0
-        if i < cheios { figura(mut t, nome, px, y, 1, false) } else { figura(mut t, vazio, px, y, 1, false) }
-    }
+pub fn hora(j: Jogo) -> i64 { n(std.f64.clamp(1.0 - j.relogio / j.dia_todo, 0.0, 1.0) * 1000.0) }
+
+pub fn pose(j: Jogo) -> str {
+    let q = nome(j.forma)
+    let corre = std.f64.abs(j.vx) > 14.0
+    if j.forma == 0 && !j.chao { return "pimenta_pula" }
+    if (j.forma == 2 && j.acao > 0.0) || (j.forma == 3 && !j.chao) { return "${q}_acao" }
+    if corre { "${q}_corre" } else { "${q}_para" }
 }
 
-pub fn tela_caca(mut j: Jogo, mut t: Tela) {
-    let cam = camera(j)
-    if j.tremor > 0.0 {
-        let a = entre(mut j, -2.0, 2.0)
-        let b = entre(mut j, -2.0, 2.0)
-        linha(mut t, "K ${n(a)} ${n(b)}")
+pub fn tela_vale(j: Jogo, mut t: Tela) {
+    let cx = std.f64.round(j.cam.x)
+    let cy = std.f64.round(j.cam.y)
+    linha(mut t, "V ${n(cx)} ${n(cy)} ${hora(j)} ${n(j.x)} ${n(j.y)} ${j.forma}")
+
+    for i in 0..VENTOS.len() { retalho(mut t, "N", VENTOS[i], cx, cy) }
+    for i in 0..RACHADAS.len() {
+        let r = RACHADAS[i]
+        if j.quebrada[i] || r.x > cx + 500.0 || r.x < cx - 60.0 { continue }
+        figura(mut t, if r.h > r.w { "racha_alta" } else { "racha_baixa" }, r.x + r.w / 2.0 - cx, r.y + r.h - cy, 1, false, 100)
     }
-    let com_faca: i64 = if j.faca { 1 } else { 0 }
-    linha(mut t, "F masmorra ${n(cam)} ${com_faca}")
-    for i in 0..j.pedras.len() {
-        let p = j.pedras[i]
-        figura(mut t, "pedra", p.x, p.y + 9.0 - cam, 1, i % 2 == 0)
-    }
-    for i in 0..j.itens.len() {
-        let it = j.itens[i]
-        let flutua = std.f64.sin(it.t * 5.0) * 2.0
-        circulo(mut t, it.x, it.y - cam, 9, "#fff3dc55")
-        figura(mut t, nome_figura(it.tipo), it.x, it.y + 7.0 + flutua - cam, 1, false)
-    }
-    for i in 0..j.bichos.len() {
-        let b = j.bichos[i]
-        let y = b.y - cam
-        if y > -20.0 && y < 200.0 {
-            let salto: f64 = if b.tipo % 3 == 0 && b.modo == 1 { std.f64.sin((0.42 - b.t) / 0.42 * 3.14) * 9.0 } else if b.tipo % 3 == 2 { 7.0 + std.f64.sin(j.t * 9.0) * 2.0 } else { 0.0 }
-            let treme: f64 = if b.tipo % 3 == 1 && b.modo == 1 { std.f64.sin(j.t * 70.0) * 1.6 } else { 0.0 }
-            circulo(mut t, b.x, y + 7.0, 6, "#0a071566")
-            if b.tipo % 3 == 1 && b.modo == 1 { texto(mut t, 12, "c", "#ffd257", b.x, y - 24.0, "!") }
-            let nome = if b.modo == 9 { "${nome_figura(b.tipo)}_dor" } else { "${nome_figura(b.tipo)}_vivo" }
-            figura(mut t, nome, b.x + treme, y + 8.0 - salto, 1, b.x > j.x)
+    if !j.porta && PORTA.x < cx + 500.0 {
+        figura(mut t, "porta", PORTA.x + 16.0 - cx, 320.0 - cy, 1, false, 100)
+        for i in 0..3 {
+            if j.lembra[i] { linha(mut t, "H ${n(PORTA.x + 16.0 - cx)} ${n(262.0 + i.to_f64() * 16.0 - cy)} 14 #bfe8ff") }
         }
     }
-    let pisca = j.ileso > 0.0 && j.desvio <= 0.0 && (j.t * 14.0).to_i64() % 2 == 0
-    let py = j.y - cam
-    circulo(mut t, j.x, py + 8.0, 7, "#0a071566")
-    if j.caido > 0.0 {
-        figura(mut t, "pimenta_caida", j.x, py + 9.0, 1, false)
-    } else if !pisca {
-        let passo_: f64 = if j.andando { std.f64.abs(std.f64.sin(j.t * 13.0)) * 2.0 } else { 0.0 }
-        figura(mut t, "pimenta", j.x, py + 9.0 - passo_, 1, j.mira.x < 0.0)
-    }
-    if j.golpe > 0.0 {
-        let ang = std.f64.atan2(j.mira.y, j.mira.x) * 1000.0
-        linha(mut t, "A ${n(j.x)} ${n(py)} ${n(ang)} ${n(1000.0 - j.golpe * 5000.0)}")
-    }
-    for i in 0..j.faiscas.len() {
-        let f = j.faiscas[i]
-        circulo(mut t, f.x, f.y - cam, 2, cor_tipo(f.cor))
-    }
-    linha(mut t, "L ${n(j.x)} ${n(py)}")
-    painel_caca(j, mut t)
-}
+    if OLHO.x < cx + 600.0 { figura(mut t, if j.lembrando == 4 { "olho_aberto" } else { "olho_fechado" }, OLHO.x + 10.0 - cx, 150.0 - cy, 1, false, 100) }
 
-pub fn painel_caca(j: Jogo, mut t: Tela) {
-    caixa(mut t, 4.0, 4.0, 62.0, 16.0, 4, "#170f2ad9")
-    coracoes(mut t, 13.0, 17.0, j.vida, VIDA_MAX, "coracao")
+    for i in 0..ACHADOS.len() {
+        let a = ACHADOS[i]
+        if j.pego[i] || a.x < cx - 20.0 || a.x > cx + 500.0 { continue }
+        let b = std.f64.sin(j.t * 2.6 + a.x * 0.1) * 2.0
+        if a.tipo > 2 { linha(mut t, "H ${n(a.x - cx)} ${n(a.y - cy + b)} 20 #fff0a0") }
+        figura(mut t, ingrediente(a.tipo), a.x - cx, a.y - cy + 14.0 + b, 1, false, 100)
+    }
+    for i in 0..3 {
+        let l = LEMBRANCAS[i]
+        if j.lembra[i] || l.x < cx - 40.0 || l.x > cx + 520.0 { continue }
+        let b = std.f64.sin(j.t * 1.8) * 3.0
+        let q = quente(j, i.to_i64())
+        if q { linha(mut t, "H ${n(l.x - cx)} ${n(l.y - cy - 6.0 + b)} 34 #bfe8ff") }
+        figura(mut t, "lembranca", l.x - cx, l.y - cy + 6.0 + b, 1, false, if q { 100 } else { 45 })
+    }
+    for i in 0..3 {
+        let p = ENCONTROS[i]
+        // Quem está no rosto de Pimenta não está na estrada.
+        if p.x < cx - 40.0 || p.x > cx + 520.0 || j.forma == i.to_i64() + 1 { continue }
+        figura(mut t, "${nome(i.to_i64() + 1)}_para", p.x - cx, 320.0 - cy, 1, j.x < p.x, 100)
+    }
 
-    let falta = std.f64.max(0.0, j.relogio)
-    let cor: str = if j.gongo { "#f0503c" } else { "#ffd257" }
-    caixa(mut t, 98.0, 4.0, 124.0, 16.0, 4, "#170f2ad9")
-    caixa(mut t, 102.0, 15.0, 116.0, 3.0, 1, "#4a3560")
-    if falta > 0.0 { caixa(mut t, 102.0, 15.0, std.f64.max(2.0, 116.0 * falta / TEMPO_CACA), 3.0, 1, cor) }
-    let aviso: str = if j.relogio < 0.0 { "Atrasada! Todos esperam" } else if j.gongo { "Gongo! Volte em ${n(falta)} s" } else { "Jantar em ${n(falta)} s" }
-    texto(mut t, 8, "c", "#fff3dc", 160.0, 5.0, aviso)
-
-    let cheia = total(j.bolsa) >= MOCHILA
-    let cor_b: str = if cheia { "#ffd257" } else { "#fff3dc" }
-    caixa(mut t, 250.0, 4.0, 66.0, 16.0, 4, "#170f2ad9")
-    texto(mut t, 8, "r", cor_b, 311.0, 7.0, "Mochila ${total(j.bolsa)}/${MOCHILA}")
-    let y: f64 = 24.0
-    for i in 0..6 {
-        if j.bolsa[i] > 0 {
-            figura(mut t, nome_figura(i.to_i64()), 292.0, y + 14.0, 1, false)
-            texto(mut t, 8, "r", "#fff3dc", 312.0, y + 4.0, "${j.bolsa[i]}")
-            y += 15.0
+    let f = j.fera
+    if f.quem >= 0 && f.espera <= 0.0 {
+        linha(mut t, "H ${n(f.x - cx)} ${n(f.y - cy - 16.0)} 44 #180c24")
+        figura(mut t, "${nome(f.quem + 1)}_fera", f.x - cx, f.y - cy, 1, f.x > j.x, 100)
+        let d = std.f64.hypot(f.x - j.x, f.y - j.y)
+        if d < 130.0 && f.recuo <= 0.0 && j.forma != f.quem + 1 {
+            linha(mut t, "R ${n(j.x - cx)} ${n(j.y - cy - 14.0)} ${n(16.0 + d * 0.4)} ${cor_mascara(f.quem)}")
+            figura(mut t, "mascara${f.quem}", j.x - cx, j.y - cy - 38.0, 1, false, 100)
+            texto(mut t, 12, "c", CLARO, j.x - cx + 18.0, j.y - cy - 54.0, "${f.quem + 1}")
         }
     }
-    if j.cheia > 0.0 { texto(mut t, 9, "c", "#ffd257", j.x, j.y - camera(j) - 28.0, "Mochila cheia!") }
-    if j.caido > 0.0 {
-        caixa(mut t, 50.0, 74.0, 220.0, 34.0, 6, "#170f2af2")
-        texto(mut t, 12, "c", "#f0503c", 160.0, 79.0, "Pimenta caiu!")
-        texto(mut t, 8, "c", "#fff3dc", 160.0, 95.0, "Metade da mochila ficou na masmorra.")
-    } else if j.noite == 1 && j.t < 9.0 {
-        caixa(mut t, 38.0, 142.0, 244.0, 30.0, 5, "#170f2ae6")
-        texto(mut t, 8, "c", "#fff3dc", 160.0, 146.0, "WASD: andar. Mouse: mirar. Clique ou espaço: cortar.")
-        texto(mut t, 8, "c", "#fff3dc", 160.0, 158.0, "Shift: esquivar. Volte pela porta quando quiser.")
-    } else if !j.faca && j.y > RAIZES - 46.0 {
-        caixa(mut t, 60.0, 154.0, 200.0, 18.0, 5, "#170f2ae6")
-        texto(mut t, 8, "c", "#fff3dc", 160.0, 158.0, "Raízes grossas. Só uma faca afiada corta.")
-    } else if j.gongo && j.y > 60.0 {
-        texto(mut t, 9, "c", "#ffd257", 160.0, 24.0, "A porta fica lá em cima")
+    if j.forma > 0 && j.livre[(j.forma - 1).to_u64()] > 0.0 { linha(mut t, "H ${n(j.x - cx)} ${n(j.y - cy - 14.0)} 40 ${cor_mascara(j.forma - 1)}") }
+    figura(mut t, pose(j), j.x - cx, j.y - cy + 4.0, 1, j.olha < 0.0, 100)
+    for i in 0..AGUAS.len() { retalho(mut t, "G", AGUAS[i], cx, cy) }
+
+    dicas(j, mut t, cx, cy)
+    if j.balao_t > 0.0 && j.falas.len() == 0 {
+        caixa(mut t, 90.0, 222.0, 300.0, 34.0, 6, "#140f22d8")
+        linha(mut t, "W 11 ${CLARO} 100 226 282 ${j.balao}")
+    }
+    if j.falas.len() == 0 && j.fase == .Vale { placar(j, mut t) }
+}
+
+pub fn retalho(mut t: Tela, letra: str, r: Ret, cx: f64, cy: f64) {
+    if r.x > cx + 480.0 || r.x + r.w < cx { return }
+    linha(mut t, "${letra} ${n(r.x - cx)} ${n(r.y - cy)} ${n(r.w)} ${n(r.h)}")
+}
+
+pub fn dica(mut t: Tela, x: f64, y: f64, s: str) {
+    if x < -120.0 || x > 600.0 { return }
+    texto(mut t, 10, "c", CLARO, x, y, s)
+}
+
+pub fn dicas(j: Jogo, mut t: Tela, cx: f64, cy: f64) {
+    if j.dia > 2 || j.falas.len() > 0 { return }
+    if j.dia == 1 {
+        dica(mut t, 210.0 - cx, 220.0 - cy, "Espaço pula. Segure para ir mais alto.")
+    }
+    if j.tem[0] && !j.lembra[0] { dica(mut t, 580.0 - cx, 250.0 - cy, "1 e passe por baixo. Lá dentro, pule nas paredes.") }
+    if j.tem[1] && !j.quebrada[0] { dica(mut t, 1180.0 - cx, 200.0 - cy, "2 e depois Shift: derrube a parede.") }
+    if j.tem[1] && !j.quebrada[1] { dica(mut t, 1400.0 - cx, 260.0 - cy, "Pule e aperte Shift no ar.") }
+    if j.tem[2] && !j.lembra[2] { dica(mut t, 1690.0 - cx, 262.0 - cy, "3 e segure Espaço para planar.") }
+}
+
+pub fn placar(j: Jogo, mut t: Tela) {
+    // máscaras
+    for i in 0..3 {
+        if !j.tem[i] { continue }
+        let k = i.to_i64()
+        let x = 10.0 + k.to_f64() * 46.0
+        let veste = j.forma == k + 1
+        caixa(mut t, x, 8.0, 42.0, 34.0, 5, if veste { "#fff3dc40" } else { "#140f2299" })
+        figura(mut t, "mascara${k}", x + 14.0, 30.0, 1, false, if j.folego[i] > 0.03 { 100 } else { 40 })
+        texto(mut t, 11, "c", if veste { OURO } else { CLARO }, x + 32.0, 13.0, "${k + 1}")
+        caixa(mut t, x + 4.0, 34.0, 34.0, 4.0, 2, "#00000088")
+        let cheio = std.f64.min(1.0, j.folego[i])
+        let cor = if j.livre[i] > 0.0 { "#ffffff" } else if j.folego[i] < 0.25 { "#f0604a" } else { cor_mascara(k) }
+        if cheio > 0.02 { caixa(mut t, x + 4.0, 34.0, 34.0 * cheio, 4.0, 2, cor) }
+        if j.folego[i] > 1.0 { caixa(mut t, x + 4.0, 34.0, 34.0 * std.f64.min(1.0, j.folego[i] - 1.0), 4.0, 2, OURO) }
+    }
+    // o sol
+    let p = std.f64.clamp(1.0 - j.relogio / j.dia_todo, 0.0, 1.0)
+    caixa(mut t, 190.0, 16.0, 100.0, 3.0, 1, "#140f2299")
+    let urgente = j.relogio < 15.0 && std.f64.sin(j.t * 9.0) > 0.0
+    linha(mut t, "C ${n(190.0 + p * 100.0)} 17 5 ${if urgente { "#f0604a" } else { OURO }}")
+    texto(mut t, 9, "c", CLARO, 240.0, 24.0, if j.relogio < 15.0 { "O gongo vai tocar" } else { "Dia ${j.dia}" })
+    // a cesta: cinco ingredientes enchem um prato
+    let total = cesta_total(j)
+    caixa(mut t, 366.0, 8.0, 104.0, 34.0, 5, "#140f2299")
+    for i in 0..3 {
+        let k = i.to_i64()
+        let x = 382.0 + k.to_f64() * 30.0
+        figura(mut t, if (k + 1) * PRATO <= total { "prato_cheio" } else { "prato" }, x, 26.0, 1, false, 100)
+        let parte = std.f64.clamp((total - k * PRATO).to_f64() / PRATO.to_f64(), 0.0, 1.0)
+        caixa(mut t, x - 11.0, 32.0, 22.0, 4.0, 2, "#00000088")
+        if parte > 0.0 { caixa(mut t, x - 11.0, 32.0, 22.0 * parte, 4.0, 2, "#e88a4a") }
+    }
+    if total >= PRATO * PRATOS_MAX {
+        texto(mut t, 9, "r", OURO, 470.0, 46.0, if j.chamou > 0.0 { "Enter de novo para tocar o gongo" } else { "Cesta cheia. Enter chama para jantar" })
+    }
+    let l = lembrancas(j)
+    if l > 0 {
+        for i in 0..3 { figura(mut t, "lembranca", 440.0 + i.to_f64() * 12.0, 86.0, 1, false, if i.to_i64() < l { 100 } else { 25 }) }
     }
 }
 
-pub fn nome_cliente(quem: i64) -> str { if quem == 0 { "Grumo" } else { "Dona Traça" } }
-
-pub fn tela_jantar(j: Jogo, mut t: Tela) {
-    linha(mut t, "F jantar 0 0")
-    texto(mut t, 9, "l", "#fff3dc", 8.0, 4.0, "Noite ${j.noite}")
-    texto(mut t, 8, "l", "#d9c3e8", 50.0, 5.0, "Na fila: ${j.fila}")
-    coracoes(mut t, 108.0, 14.0, j.fama, 3, "estrela")
-    figura(mut t, "moeda", 150.0, 14.0, 1, false)
-    texto(mut t, 9, "l", "#ffd257", 158.0, 4.0, "${j.moedas}")
-
-    for b in 0..2 { cartao_cliente(j, mut t, b) }
-    desenha_panela(j, mut t)
-
-    // Despensa.
-    for i in 0..6 {
-        let x = 8.0 + i.to_f64() * 30.0
-        let na_mao = j.mao == i.to_i64()
-        let fundo: str = if na_mao { "#ffd257" } else { "#3a2650" }
-        caixa(mut t, x, 142.0, 28.0, 34.0, 4, fundo)
-        caixa(mut t, x + 1.0, 143.0, 26.0, 32.0, 3, "#251638")
-        let tem = j.estoque[i]
-        let fig = if tem > 0 { nome_figura(i.to_i64()) } else { "${nome_figura(i.to_i64())}_falta" }
-        figura(mut t, fig, x + 14.0, 162.0, 1, false)
-        let cor: str = if tem > 0 { "#fff3dc" } else { "#8d74a6" }
-        texto(mut t, 8, "c", cor, x + 14.0, 164.0, "${tem}")
-    }
-    texto(mut t, 7, "l", "#fff3dc", 8.0, 122.0, nome_ingrediente(j.mao))
-    texto(mut t, 7, "l", "#d9c3e8", 8.0, 131.0, "Cada ingrediente posto gasta 1 de paciência.")
-
-    for i in 0..j.ganhos.len() {
-        let g = j.ganhos[i]
-        texto(mut t, 14, "c", "#ffd257", g.x, g.y, "+${g.valor}")
-    }
-    if j.fala > 0 {
-        let quem = j.fala / 10
-        caixa(mut t, 0.0, 0.0, 320.0, 180.0, 0, "#0d0818b3")
-        caixa(mut t, 24.0, 44.0, 272.0, 96.0, 8, "#fff3dc")
-        figura(mut t, if quem == 0 { "grumo" } else { "traca" }, 66.0, 124.0, 3, false)
-        texto(mut t, 12, "l", "#b8302a", 112.0, 52.0, nome_cliente(quem))
-        linha(mut t, "W 9 #2a1838 112 70 174 ${pista(j.fala)}")
-        texto(mut t, 7, "r", "#7a5a80", 286.0, 127.0, "Clique para continuar")
+pub fn quem_fala(quem: str) -> str {
+    match quem {
+        "rosto" => "Pimenta",
+        "ossinho" => "Ossinho",
+        "grumo" => "Grumo",
+        "traca" => "Dona Traça",
+        "gigante" => "Uma voz debaixo do chão",
+        _ => "",
     }
 }
 
-pub fn cartao_cliente(j: Jogo, mut t: Tela, b: u64) {
-    let c = j.bancos[b]
-    let x = 8.0 + b.to_f64() * 90.0
-    let borda: str = if c.quem != 9 && j.escolhido == b.to_i64() { "#ffd257" } else { "#3a2650" }
-    caixa(mut t, x, 20.0, 86.0, 98.0, 5, borda)
-    caixa(mut t, x + 1.0, 21.0, 84.0, 96.0, 4, "#251638")
-    if c.quem == 9 {
-        texto(mut t, 8, "c", "#8d74a6", x + 43.0, 62.0, "Banco vazio")
-        return
+pub fn tela_conversa(j: Jogo, mut t: Tela) {
+    if j.lembrando > 0 && j.lembrando < 4 { tela_lembranca(j, mut t) }
+    let f = j.falas[j.fala]
+    let letras = n(std.f64.min(9000.0, j.fala_t * 48.0))
+    if f.quem == "" {
+        caixa(mut t, 0.0, 196.0, 480.0, 74.0, 0, "#0b0818e0")
+        linha(mut t, "U ${letras} 14 #f3e2c4 70 208 340 ${f.texto}")
+    } else {
+        caixa(mut t, 40.0, 192.0, 400.0, 68.0, 8, "#140f22f0")
+        let icone: str = match f.quem {
+            "ossinho" => "mascara0",
+            "grumo" => "mascara1",
+            "traca" => "mascara2",
+            "gigante" => "lembranca",
+            _ => f.quem,
+        }
+        let pe: f64 = if f.quem == "gigante" { 250.0 } else { 246.0 }
+        figura(mut t, icone, 68.0, pe, if f.quem == "gigante" { 1 } else { 2 }, false, 100)
+        texto(mut t, 11, "l", OURO, 98.0, 198.0, quem_fala(f.quem))
+        linha(mut t, "U ${letras} 13 ${CLARO} 98 212 326 ${f.texto}")
     }
-    let balanca = std.f64.sin(j.t * 3.0 + b.to_f64() * 2.0) * 1.4
-    figura(mut t, if c.quem == 0 { "grumo" } else { "traca" }, x + 43.0, 68.0 + balanca, 2, b == 1)
-    let p = std.num.max(0, c.paciencia).to_f64() / c.maximo.to_f64()
-    let cor: str = if p > 0.5 { "#7ed08a" } else if p > 0.25 { "#ffd257" } else { "#f0503c" }
-    caixa(mut t, x + 6.0, 73.0, 74.0, 4.0, 2, "#4a3560")
-    caixa(mut t, x + 6.0, 73.0, std.f64.max(3.0, 74.0 * p), 4.0, 2, cor)
-    texto(mut t, 8, "c", "#fff3dc", x + 43.0, 79.0, nome_prato(c.prato))
-    let r = receita(c.prato)
-    let q = r.cogumelo + r.tomate + r.queijo
-    let ix = x + 43.0 - (q - 1).to_f64() * 8.0
-    for k in 0..q {
-        let tipo: i64 = if k < r.cogumelo { 0 } else if k < r.cogumelo + r.tomate { 1 } else { 2 }
-        figura(mut t, nome_figura(tipo), ix + k.to_f64() * 16.0, 105.0, 1, false)
-    }
-    texto(mut t, 7, "c", "#ffd257", x + 43.0, 107.0, "Sabor ${c.alvo} · paciência ${c.paciencia}")
+    if std.f64.sin(j.t * 5.0) > 0.0 { texto(mut t, 9, "r", APAGADO, 432.0, 248.0, "Enter") }
 }
 
-pub fn desenha_panela(j: Jogo, mut t: Tela) {
-    circulo(mut t, 252.0, 66.0, 65, "#120a1e")
-    circulo(mut t, 252.0, 66.0, 62, "#54496b")
-    circulo(mut t, 252.0, 66.0, 58, "#2c2440")
-    for c in 0..9 {
-        let x = 208.0 + (c % 3).to_f64() * 30.0
-        let y = 22.0 + (c / 3).to_f64() * 30.0
-        let quente = j.quente == c.to_i64()
-        caixa(mut t, x, y, 28.0, 28.0, 4, if quente { "#c9472c" } else { "#443a5c" })
-        let ing = j.panela[c]
-        if ing != VAZIO {
-            figura(mut t, nome_figura(ing), x + 12.0, y + 21.0, 1, false)
-            texto(mut t, 8, "r", "#fff3dc", x + 26.0, y + 17.0, "${sabor_casa(j.panela, c.to_i64(), j.quente)}")
-        } else if quente {
-            texto(mut t, 9, "c", "#ffd257", x + 14.0, y + 9.0, "x2")
+/// A lembrança aparece como um recorte de luz, sem rosto.
+pub fn tela_lembranca(j: Jogo, mut t: Tela) {
+    linha(mut t, "D 88 #0b0818")
+    linha(mut t, "H 240 110 130 #ffcf8a")
+    match j.lembrando {
+        1 => {
+            caixa(mut t, 150.0, 84.0, 180.0, 8.0, 1, "#1c1430")
+            caixa(mut t, 162.0, 92.0, 8.0, 74.0, 0, "#1c1430")
+            caixa(mut t, 310.0, 92.0, 8.0, 74.0, 0, "#1c1430")
+            linha(mut t, "C 236 140 9 #1c1430")
+            caixa(mut t, 225.0, 146.0, 24.0, 20.0, 8, "#1c1430")
+            caixa(mut t, 184.0, 40.0, 14.0, 44.0, 6, "#1c143066")
+            caixa(mut t, 278.0, 36.0, 14.0, 48.0, 6, "#1c143066")
+        }
+        2 => {
+            caixa(mut t, 196.0, 74.0, 88.0, 46.0, 14, "#1c1430")
+            caixa(mut t, 186.0, 72.0, 108.0, 7.0, 3, "#1c1430")
+            linha(mut t, "C 240 129 9 #1c1430")
+            caixa(mut t, 230.0, 134.0, 20.0, 32.0, 6, "#1c1430")
+            caixa(mut t, 214.0, 116.0, 5.0, 26.0, 2, "#1c1430")
+            caixa(mut t, 261.0, 116.0, 5.0, 26.0, 2, "#1c1430")
+        }
+        _ => {
+            caixa(mut t, 186.0, 46.0, 108.0, 100.0, 2, "#1c1430")
+            caixa(mut t, 192.0, 52.0, 45.0, 42.0, 0, "#ffdf9a")
+            caixa(mut t, 243.0, 52.0, 45.0, 42.0, 0, "#ffdf9a")
+            caixa(mut t, 192.0, 100.0, 45.0, 40.0, 0, "#ffdf9a")
+            caixa(mut t, 243.0, 100.0, 45.0, 40.0, 0, "#ffdf9a")
+            linha(mut t, "C 218 122 10 #1c1430")
+            caixa(mut t, 206.0, 128.0, 24.0, 18.0, 6, "#1c1430")
         }
     }
-    let c = j.bancos[j.escolhido.to_u64()]
-    let s = sabor(j.panela, j.quente)
-    let pode = pode_servir(j)
-    let bom = s >= c.alvo
-    let cor: str = if !pode { "#4a3560" } else if bom { "#3f9a5a" } else { "#b8742a" }
-    caixa(mut t, 198.0, 130.0, 114.0, 22.0, 5, cor)
-    let rotulo: str = if c.quem == 9 { "Esperando" } else if !pode { "Falta ingrediente" } else if bom { "Servir: +${pagamento(c.prato, s, c.alvo)} moedas" } else { "Servir fraco: +${pagamento(c.prato, s, c.alvo)}" }
-    texto(mut t, 9, "c", "#fff3dc", 255.0, 132.0, rotulo)
-    texto(mut t, 7, "c", "#fff3dc", 255.0, 143.0, "Sabor ${s} de ${c.alvo}")
-    caixa(mut t, 198.0, 157.0, 114.0, 18.0, 5, "#3a2650")
-    texto(mut t, 8, "c", "#d9c3e8", 255.0, 161.0, "Dispensar cliente")
 }
 
-pub fn tela_resumo(j: Jogo, mut t: Tela) {
-    linha(mut t, "F cozinha 0 0")
-    caixa(mut t, 40.0, 10.0, 240.0, 164.0, 8, "#1d1230f2")
-    texto(mut t, 22, "c", "#fff3dc", 160.0, 15.0, "Fim da noite ${j.noite}")
-    let resumo: str = if j.perdidos == 0 { "Ninguém saiu com fome!" } else { "Foram embora com fome: ${j.perdidos}" }
-    texto(mut t, 9, "c", "#d9c3e8", 160.0, 40.0, resumo)
-    texto(mut t, 9, "c", "#fff3dc", 160.0, 53.0, "Pratos servidos: ${j.servidos}")
-    texto(mut t, 7, "c", "#d9c3e8", 160.0, 135.0, "O que sobrou estragou. Só os dourados duram.")
-    figura(mut t, "moeda", 116.0, 82.0, 1, false)
-    texto(mut t, 11, "l", "#ffd257", 126.0, 70.0, "+${j.caixa}, total ${j.moedas}")
+pub fn tela_mesa(j: Jogo, mut t: Tela) {
+    linha(mut t, "V 0 130 1000 0 0 0")
+    linha(mut t, "D 30 #0b0818")
+    linha(mut t, "H 240 168 190 #ff9a4a")
+    let escolhendo = j.falas.len() == 0
+    for i in 0..4 {
+        let k = i.to_i64()
+        if !na_mesa(j, k) { continue }
+        let nome_k = if k == 3 { "pimenta_para" } else { "${nome(k + 1)}_para" }
+        figura(mut t, nome_k, cadeira(k), 172.0, if k == 1 { 1 } else { 2 }, k > 1, 100)
+    }
+    figura(mut t, "mesa", 240.0, 210.0, 1, false, 100)
+    for i in 0..4 {
+        let k = i.to_i64()
+        if !na_mesa(j, k) { continue }
+        let p = j.porcoes[i]
+        if p == 0 { figura(mut t, "prato", cadeira(k), 172.0, 1, false, 100) }
+        for c in 0..p { figura(mut t, "prato_cheio", cadeira(k), 172.0 - c.to_f64() * 7.0, 1, false, 100) }
+    }
+    if !escolhendo { return }
 
-    let pode = j.moedas >= PRECO_FACA && !j.faca
-    caixa(mut t, 60.0, 92.0, 200.0, 40.0, 6, if pode { "#ffd257" } else { "#4a3560" })
-    caixa(mut t, 61.0, 93.0, 198.0, 38.0, 5, "#2c1c42")
-    figura(mut t, "faca", 82.0, 122.0, 2, false)
-    texto(mut t, 10, "l", "#fff3dc", 104.0, 96.0, "Faca afiada")
-    texto(mut t, 7, "l", "#d9c3e8", 104.0, 109.0, "Dobra o corte e abre o fundo da masmorra.")
-    let preco: str = if j.faca { "É sua. Os dourados esperam lá embaixo." } else if pode { "Clique para comprar por ${PRECO_FACA} moedas" } else { "Custa ${PRECO_FACA} moedas. Você tem ${j.moedas}." }
-    texto(mut t, 7, "l", "#ffd257", 104.0, 119.0, preco)
+    let sobra = pratos(j) - servidos(j)
+    texto(mut t, 18, "c", CLARO, 240.0, 10.0, if pratos(j) == 0 { "A cesta não deu para nenhum prato" } else { "A panela rendeu ${pratos(j)}. Quem come hoje?" })
+    texto(mut t, 12, "c", OURO, 240.0, 34.0, if sobra == 0 { "Tudo servido" } else if sobra == 1 { "Falta servir 1 prato" } else { "Falta servir ${sobra} pratos" })
+    for i in 0..4 {
+        let k = i.to_i64()
+        if !na_mesa(j, k) { continue }
+        let x = cadeira(k)
+        let aqui = j.escolha == k
+        caixa(mut t, x - 54.0, 184.0, 108.0, 42.0, 6, if aqui { "#3a2a48f2" } else { "#140f22d8" })
+        texto(mut t, 11, "c", if aqui { OURO } else { CLARO }, x, 186.0, if k == 3 { "Pimenta" } else { quem_fala(nome(k + 1)) })
+        let p = j.porcoes[i]
+        let (cor, s) = amanha(k, p)
+        texto(mut t, 9, "c", cor, x, 200.0, s)
+        texto(mut t, 12, "c", if p > 0 { CLARO } else { APAGADO }, x - 30.0, 210.0, "−")
+        texto(mut t, 12, "c", if sobra > 0 { CLARO } else { APAGADO }, x + 30.0, 210.0, "+")
+        texto(mut t, 11, "c", CLARO, x, 211.0, "${p}")
+    }
+    caixa(mut t, 176.0, 238.0, 128.0, 20.0, 5, "#a8483a")
+    texto(mut t, 12, "c", CLARO, 240.0, 241.0, "Servir (Enter)")
+    texto(mut t, 9, "l", APAGADO, 12.0, 244.0, "Setas escolhem e servem")
+}
 
-    caixa(mut t, 100.0, 146.0, 120.0, 22.0, 5, "#f0503c")
-    texto(mut t, 11, "c", "#fff3dc", 160.0, 151.0, "Próxima noite")
+/// O que o prato de hoje muda amanhã.
+pub fn amanha(k: i64, p: i64) -> (str, str) {
+    if k == 3 { return if p == 0 { (APAGADO, "Eu como depois.") } else { ("#9ce0a0", "Amanhã: dia mais longo") } }
+    match p {
+        0 => ("#ff8a70", "Amanhã: vira fome"),
+        1 => ("#9ce0a0", "Amanhã: fôlego cheio"),
+        _ => (OURO, "Amanhã: fôlego de sobra"),
+    }
+}
+
+pub fn tela_manha(j: Jogo, mut t: Tela) {
+    linha(mut t, "V 0 130 0 0 0 0")
+    let a = std.f64.clamp((3.2 - j.fase_t) * 60.0, 0.0, 100.0)
+    linha(mut t, "D ${n(a)} #fff3dc")
+    if j.fase_t < 2.6 {
+        texto(mut t, 24, "c", "#4a2f3a", 240.0, 104.0, "O vale acorda. É hoje de novo.")
+        texto(mut t, 12, "c", "#7a4a4a", 240.0, 138.0, "Só Pimenta lembra. Dia ${j.dia + 1}")
+    }
 }
 
 pub fn tela_fim(j: Jogo, mut t: Tela) {
-    linha(mut t, "F cozinha 0 0")
-    caixa(mut t, 40.0, 26.0, 240.0, 128.0, 8, "#1d1230f2")
-    texto(mut t, 24, "c", "#f0503c", 160.0, 34.0, "O restaurante fechou")
-    texto(mut t, 9, "c", "#fff3dc", 160.0, 62.0, "Você chegou à noite ${j.noite}.")
-    texto(mut t, 9, "c", "#ffd257", 160.0, 76.0, "Melhor marca: noite ${j.recorde}")
-    texto(mut t, 9, "c", "#d9c3e8", 160.0, 94.0, "Pistas sobre Damião: ${j.pistas[0] + j.pistas[1]} de 6")
-    caixa(mut t, 100.0, 120.0, 120.0, 22.0, 5, "#f0503c")
-    texto(mut t, 11, "c", "#fff3dc", 160.0, 125.0, "Tentar de novo")
+    linha(mut t, "D 100 #0b0818")
+    if j.fase_t > 1.0 { texto(mut t, 24, "c", CLARO, 240.0, 92.0, "Fim do primeiro capítulo") }
+    if j.fase_t > 2.0 {
+        texto(mut t, 12, "c", OURO, 240.0, 130.0, "Dias: ${j.dia}   Vezes em que você acolheu a fome: ${j.abracos}")
+        texto(mut t, 11, "c", APAGADO, 240.0, 200.0, "Enter volta ao começo")
+    }
 }

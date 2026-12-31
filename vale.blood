@@ -1,0 +1,462 @@
+/// Andar, pular, trocar de máscara e catar ingredientes no vale.
+namespace cozinha
+
+pub const GRAVIDADE: f64 = 900.0
+
+pub fn corpo(forma: i64) -> Corpo {
+    match forma {
+        1 => Corpo { w: 11.0, h: 13.0 },
+        2 => Corpo { w: 24.0, h: 38.0 },
+        3 => Corpo { w: 12.0, h: 27.0 },
+        _ => Corpo { w: 10.0, h: 25.0 },
+    }
+}
+
+pub fn dentro(r: Ret, x: f64, y: f64, c: Corpo) -> bool {
+    x + c.w / 2.0 > r.x && x - c.w / 2.0 < r.x + r.w && y > r.y && y - c.h < r.y + r.h
+}
+
+/// O corpo `c`, com os pés em (x, y), bate em alguma coisa?
+pub fn bate(j: Jogo, x: f64, y: f64, c: Corpo) -> bool {
+    for i in 0..SOLIDOS.len() { if dentro(SOLIDOS[i], x, y, c) { return true } }
+    for i in 0..RACHADAS.len() { if !j.quebrada[i] && dentro(RACHADAS[i], x, y, c) { return true } }
+    !j.porta && dentro(PORTA, x, y, c)
+}
+
+/// Anda em passos de até um pixel. Devolve se parou em algum lugar.
+pub fn anda_x(mut j: Jogo, d: f64) -> bool {
+    let c = corpo(j.forma)
+    let falta = d
+    while std.f64.abs(falta) > 0.0001 {
+        let p = std.f64.clamp(falta, -1.0, 1.0)
+        if bate(j, j.x + p, j.y, c) { return true }
+        j.x += p
+        falta -= p
+    }
+    false
+}
+
+pub fn anda_y(mut j: Jogo, d: f64) -> bool {
+    let c = corpo(j.forma)
+    let falta = d
+    while std.f64.abs(falta) > 0.0001 {
+        let p = std.f64.clamp(falta, -1.0, 1.0)
+        if bate(j, j.x, j.y + p, c) {
+            if p > 0.0 { j.y = std.f64.ceil(j.y) }
+            return true
+        }
+        j.y += p
+        falta -= p
+    }
+    false
+}
+
+pub fn quebra(mut j: Jogo, i: u64) {
+    j.quebrada[i] = true
+    j.tremor = 0.35
+    j.sons.push("quebra")
+    let r = RACHADAS[i]
+    j.efeitos.push("pedra ${n(r.x + r.w / 2.0)} ${n(r.y + r.h / 2.0)}")
+}
+
+/// Grumo derruba o que estiver encostado nele.
+pub fn derruba(mut j: Jogo, dx: f64, dy: f64) -> bool {
+    let c = corpo(j.forma)
+    for i in 0..RACHADAS.len() {
+        if !j.quebrada[i] && dentro(RACHADAS[i], j.x + dx, j.y + dy, c) {
+            quebra(mut j, i)
+            return true
+        }
+    }
+    false
+}
+
+pub fn nome(forma: i64) -> str {
+    match forma {
+        1 => "ossinho",
+        2 => "grumo",
+        3 => "traca",
+        _ => "pimenta",
+    }
+}
+
+/// Troca de máscara, se o corpo novo couber aqui. No ar, cada troca dá um impulso.
+pub fn veste(mut j: Jogo, alvo: i64) -> bool {
+    if alvo == j.forma { return false }
+    if alvo > 0 && (!j.tem[(alvo - 1).to_u64()] || j.folego[(alvo - 1).to_u64()] <= 0.03) {
+        j.sons.push("nao")
+        return false
+    }
+    let c = corpo(alvo)
+    for k in 0..15 {
+        let d = k.to_f64()
+        if !bate(j, j.x + d, j.y, c) {
+            j.x += d
+            assume(mut j, alvo)
+            return true
+        }
+        if !bate(j, j.x - d, j.y, c) {
+            j.x -= d
+            assume(mut j, alvo)
+            return true
+        }
+    }
+    j.sons.push("nao")
+    false
+}
+
+pub fn assume(mut j: Jogo, alvo: i64) {
+    j.forma = alvo
+    j.acao = 0.0
+    j.recarga = 0.0
+    j.sons.push("troca${alvo}")
+    j.efeitos.push("troca${alvo} ${n(j.x)} ${n(j.y - 14.0)}")
+    if !j.chao && !j.trocou[alvo.to_u64()] {
+        j.trocou[alvo.to_u64()] = true
+        j.vy = std.f64.min(j.vy, -190.0)
+    }
+}
+
+pub fn passo_vale(mut j: Jogo, e: Entrada, dt: f64) {
+    j.balao_t = std.f64.max(0.0, j.balao_t - dt)
+    j.aviso_porta = std.f64.max(0.0, j.aviso_porta - dt)
+    j.cadeia_t = std.f64.max(0.0, j.cadeia_t - dt)
+    if j.cadeia_t <= 0.0 { j.cadeia = 0 }
+    let antes = j.relogio
+    j.relogio -= dt
+    if antes > 15.0 && j.relogio <= 15.0 { j.sons.push("aviso") }
+    j.chamou = std.f64.max(0.0, j.chamou - dt)
+    // Com a cesta cheia dá para chamar todos antes da hora, em dois toques.
+    let chama = e.t_segue && pratos(j) == PRATOS_MAX
+    if chama && j.chamou <= 0.0 {
+        j.chamou = 3.0
+        j.sons.push("aviso")
+        chama = false
+    }
+    if j.relogio <= 0.0 || chama {
+        j.sons.push("gongo")
+        j.tremor = 1.0
+        muda(mut j, .Gongo)
+        return
+    }
+
+    let alvo = j.forma
+    if e.t_troca >= 1 && e.t_troca <= 3 { alvo = if e.t_troca == j.forma { 0 } else { e.t_troca } }
+    if e.t_troca > 3 {
+        let passo: i64 = if e.t_troca == 4 { 3 } else { 1 }
+        alvo = (j.forma + passo) % 4
+        for _k in 0..3 { if alvo > 0 && !j.tem[(alvo - 1).to_u64()] { alvo = (alvo + passo) % 4 } }
+    }
+    if alvo != j.forma { veste(mut j, alvo) }
+
+    passo_folego(mut j, dt)
+    passo_corpo(mut j, e, dt)
+    passo_achados(mut j)
+    passo_encontros(mut j)
+    if j.falas.len() > 0 { return }
+    passo_fera(mut j, dt)
+    passo_camera(mut j, dt)
+}
+
+pub fn passo_folego(mut j: Jogo, dt: f64) {
+    for i in 0..3 {
+        j.livre[i] = std.f64.max(0.0, j.livre[i] - dt)
+        if j.forma == i.to_i64() + 1 {
+            if j.livre[i] <= 0.0 { j.folego[i] = std.f64.max(0.0, j.folego[i] - dt / 15.0) }
+        } else if j.folego[i] < 0.35 {
+            j.folego[i] += dt * 0.035
+        }
+    }
+    if j.forma > 0 && j.folego[(j.forma - 1).to_u64()] <= 0.0 {
+        // Num aperto em que Pimenta não cabe, a máscara aguenta até sair.
+        if !bate(j, j.x, j.y, corpo(0)) {
+            assume(mut j, 0)
+            j.sons.push("cansou")
+        }
+    }
+}
+
+pub fn no_vento(j: Jogo) -> bool {
+    for i in 0..VENTOS.len() { if dentro(VENTOS[i], j.x, j.y, corpo(j.forma)) { return true } }
+    false
+}
+
+pub fn passo_corpo(mut j: Jogo, e: Entrada, dt: f64) {
+    j.recarga = std.f64.max(0.0, j.recarga - dt)
+    j.trava = std.f64.max(0.0, j.trava - dt)
+    j.pulo = if e.t_pulo { 0.12 } else { std.f64.max(0.0, j.pulo - dt) }
+    j.coiote = if j.chao { 0.1 } else { std.f64.max(0.0, j.coiote - dt) }
+
+    let maxima: f64 = match j.forma { 1 => 158.0, 2 => 92.0, 3 => 118.0, _ => 126.0 }
+    if j.trava <= 0.0 && j.acao <= 0.0 {
+        let ganho: f64 = if j.chao { 1100.0 } else { 760.0 }
+        let quer = e.dx * maxima
+        let falta = quer - j.vx
+        j.vx += std.f64.clamp(falta, -ganho * dt, ganho * dt)
+        if e.dx != 0.0 { j.olha = e.dx }
+    }
+
+    // a ação de cada máscara
+    if e.t_acao && j.recarga <= 0.0 {
+        match j.forma {
+            1 => {
+                j.acao = 0.16
+                j.recarga = 0.5
+                j.sons.push("corrida")
+            }
+            2 => {
+                j.acao = if j.chao { 0.42 } else { 1.2 }
+                j.recarga = 0.7
+                j.sons.push("investe")
+                if !j.chao { j.vx = 0.0 }
+            }
+            3 => {
+                if !j.bateu_asa {
+                    j.bateu_asa = !j.chao
+                    j.recarga = 0.2
+                    j.vy = -270.0
+                    j.sons.push("asa")
+                }
+            }
+            _ => {}
+        }
+    }
+    let desce = j.forma == 2 && j.acao > 0.0 && !j.chao
+    if j.acao > 0.0 {
+        j.acao = std.f64.max(0.0, j.acao - dt)
+        if desce {
+            j.vy = 430.0
+        } else {
+            j.vx = j.olha * (if j.forma == 1 { 330.0 } else { 240.0 })
+            if j.forma == 1 { j.vy = 0.0 }
+        }
+    }
+
+    // pulo, pulo na parede e planar
+    let forca: f64 = match j.forma { 1 => 305.0, 2 => 262.0, 3 => 300.0, _ => 335.0 }
+    if j.pulo > 0.0 && j.coiote > 0.0 {
+        j.vy = -forca
+        j.pulo = 0.0
+        j.coiote = 0.0
+        j.sons.push("pulo")
+    } else if j.pulo > 0.0 && j.forma == 1 && j.parede != 0.0 && !j.chao {
+        j.vy = -285.0
+        j.vx = -j.parede * 130.0
+        j.olha = -j.parede
+        j.trava = 0.13
+        j.pulo = 0.0
+        j.sons.push("pulo")
+    }
+    j.vy += GRAVIDADE * dt
+    if !e.segura_pulo && j.vy < -120.0 && j.forma != 3 { j.vy += GRAVIDADE * 1.3 * dt }
+    if j.forma == 3 && e.segura_pulo {
+        if no_vento(j) { j.vy = std.f64.max(-150.0, j.vy - 1700.0 * dt) }
+        else if j.vy > 34.0 { j.vy = 34.0 }
+    }
+    if j.forma == 1 && j.parede != 0.0 && j.vy > 60.0 { j.vy = 60.0 }
+    j.vy = std.f64.min(j.vy, 440.0)
+
+    let investe = j.forma == 2 && j.acao > 0.0
+    if anda_x(mut j, j.vx * dt) {
+        let lado: f64 = if j.vx > 0.0 { 1.0 } else { -1.0 }
+        if !(investe && derruba(mut j, lado * 2.0, 0.0)) { j.vx = 0.0 }
+    }
+    let caindo = j.vy > 0.0
+    let estava = j.chao
+    let bateu = anda_y(mut j, j.vy * dt)
+    j.chao = bateu && caindo
+    if bateu {
+        if desce && caindo {
+            j.acao = 0.0
+            j.tremor = 0.2
+            j.sons.push("baque")
+            j.efeitos.push("pedra ${n(j.x)} ${n(j.y)}")
+            if derruba(mut j, 0.0, 2.0) { j.chao = false }
+        } else if caindo && !estava && j.vy > 180.0 {
+            j.efeitos.push("po ${n(j.x)} ${n(j.y)}")
+        }
+        j.vy = 0.0
+    }
+    if j.chao {
+        j.trocou = [false; 4]
+        j.bateu_asa = false
+        if j.y < 340.0 { j.seguro = Ponto { x: j.x, y: j.y } }
+    }
+    let c = corpo(j.forma)
+    j.parede = if bate(j, j.x + 1.5, j.y, c) { 1.0 } else if bate(j, j.x - 1.5, j.y, c) { -1.0 } else { 0.0 }
+
+    for i in 0..AGUAS.len() {
+        let a = AGUAS[i]
+        if j.x > a.x && j.x < a.x + a.w && j.y > a.y + 12.0 {
+            j.efeitos.push("agua ${n(j.x)} ${n(a.y)}")
+            j.sons.push("agua")
+            j.relogio = std.f64.max(1.0, j.relogio - 5.0)
+            j.forma = 0
+            j.acao = 0.0
+            j.vx = 0.0
+            j.vy = 0.0
+            j.x = j.seguro.x
+            j.y = j.seguro.y
+            j.clarao = 0.25
+        }
+    }
+}
+
+pub fn cesta_total(j: Jogo) -> i64 { j.cesta[0] + j.cesta[1] + j.cesta[2] }
+
+pub fn pratos(j: Jogo) -> i64 { std.num.min(PRATOS_MAX, cesta_total(j) / PRATO) }
+
+pub fn passo_achados(mut j: Jogo) {
+    let cy = j.y - corpo(j.forma).h / 2.0
+    for i in 0..ACHADOS.len() {
+        let a = ACHADOS[i]
+        if j.pego[i] || std.f64.abs(a.x - j.x) > 20.0 || std.f64.abs(a.y - cy) > 24.0 { continue }
+        j.pego[i] = true
+        let k = (a.tipo % 3).to_u64()
+        let raro = a.tipo > 2
+        j.cesta[k] += if raro { 3 } else { 1 }
+        // Quem gosta desse ingrediente ganha fôlego na hora.
+        if j.tem[k] {
+            let mais: f64 = if raro { 0.7 } else { 0.25 }
+            j.folego[k] = std.f64.max(j.folego[k], std.f64.min(1.0, j.folego[k] + mais))
+        }
+        j.cadeia = std.num.min(7, j.cadeia + 1)
+        j.cadeia_t = 2.2
+        j.sons.push("pega${j.cadeia}")
+        j.efeitos.push("pega${a.tipo % 3} ${n(a.x)} ${n(a.y)}")
+    }
+    for i in 0..3 {
+        let l = LEMBRANCAS[i]
+        if j.lembra[i] || std.f64.hypot(l.x - j.x, l.y - 6.0 - cy) > 20.0 { continue }
+        if !quente(j, i.to_i64()) {
+            if j.aviso_porta <= 0.0 {
+                j.aviso_porta = 6.0
+                j.sons.push("nao")
+                balao(mut j, "pimenta", lembranca_fria(j, i.to_i64()))
+            }
+            continue
+        }
+        j.lembra[i] = true
+        j.lembrou_hoje = true
+        j.ultima = i.to_i64()
+        j.clarao = 0.8
+        j.sons.push("lembranca")
+        j.lembrando = i.to_i64() + 1
+        conta_lembranca(mut j, i.to_i64())
+        conversa(mut j, .Nada)
+        return
+    }
+}
+
+/// Uma lembrança só se deixa pegar se for a primeira do dia e se o amigo dela já jantou bem.
+pub fn quente(j: Jogo, i: i64) -> bool { !j.lembrou_hoje && (i == 0 || j.saciado[i.to_u64()]) }
+
+pub fn passo_encontros(mut j: Jogo) {
+    if j.falas.len() > 0 { return }
+    for i in 0..3 {
+        let p = ENCONTROS[i]
+        if j.visto[i] || std.f64.abs(p.x - j.x) > 34.0 || std.f64.abs(p.y - j.y) > 60.0 { continue }
+        j.visto[i] = true
+        if !j.tem[i] {
+            j.tem[i] = true
+            j.folego[i] = 1.0
+            j.vx = 0.0
+            j.sons.push("amigo")
+            encontro(mut j, i.to_i64())
+            conversa(mut j, .Nada)
+            return
+        }
+        j.folego[i] = std.f64.max(j.folego[i], std.f64.min(1.0, j.folego[i] + 0.4))
+        j.sons.push("amigo")
+        reencontro(mut j, i.to_i64())
+    }
+    if !j.porta && j.x > PORTA.x - 40.0 && j.x < PORTA.x + 40.0 {
+        if j.lembrancas_ditas == 3 {
+            j.porta = true
+            j.tremor = 1.2
+            j.sons.push("porta")
+            j.efeitos.push("pedra ${n(PORTA.x + 16.0)} 300")
+            abre_porta(mut j)
+            conversa(mut j, .Nada)
+        } else if j.aviso_porta <= 0.0 {
+            j.aviso_porta = 8.0
+            balao(mut j, "pimenta", porta_fechada(lembrancas(j)))
+        }
+    }
+    if j.x > OLHO.x - 70.0 && j.chao && j.y < 200.0 {
+        j.vx = 0.0
+        j.lembrando = 4
+        j.sons.push("olho")
+        fala_do_olho(mut j)
+        conversa(mut j, .Acabar)
+    }
+}
+
+pub fn passo_fera(mut j: Jogo, dt: f64) {
+    let f = j.fera
+    if f.quem < 0 { return }
+    if f.espera > 0.0 {
+        f.espera -= dt
+        if f.espera <= 0.0 {
+            f.x = j.x - 300.0
+            f.y = j.y
+            j.sons.push("fera")
+        }
+        j.fera = f
+        if f.espera <= 0.0 && !j.fera_vista {
+            j.fera_vista = true
+            apresenta_fera(mut j)
+            conversa(mut j, .Nada)
+        }
+        return
+    }
+    let dx = j.x - f.x
+    let dy = j.y - f.y
+    let d = std.f64.max(1.0, std.f64.hypot(dx, dy))
+    if f.recuo > 0.0 {
+        f.recuo -= dt
+        f.x -= dx / d * 90.0 * dt
+    } else {
+        if d > 420.0 { f.x = j.x - dx / d * 420.0 }
+        let v = 74.0 + std.f64.min(70.0, d * 0.22)
+        f.x += dx / d * v * dt
+        f.y += dy / d * v * dt
+        if d < 20.0 {
+            if j.forma == f.quem + 1 {
+                abraca(mut j, f.quem)
+                return
+            }
+            for i in 0..3 { j.folego[i] = std.f64.max(0.0, j.folego[i] - 0.25) }
+            j.relogio = std.f64.max(1.0, j.relogio - 6.0)
+            j.vx = dx / d * 190.0
+            j.vy = -170.0
+            j.trava = 0.25
+            j.tremor = 0.35
+            j.sons.push("mordida")
+            f.recuo = 4.0
+        }
+    }
+    j.fera = f
+}
+
+pub fn abraca(mut j: Jogo, quem: i64) {
+    let i = quem.to_u64()
+    j.fome[i] = 0
+    j.folego[i] = std.f64.max(1.0, j.folego[i])
+    j.livre[i] = 20.0
+    j.abracos += 1
+    j.lento = 0.9
+    j.clarao = 0.5
+    j.sons.push("abraco")
+    j.efeitos.push("abraco ${n(j.x)} ${n(j.y - 16.0)}")
+    j.fera = Fera { quem: -1, x: 0.0, y: 0.0, espera: 0.0, recuo: 0.0 }
+    fala_abraco(mut j, quem)
+}
+
+pub fn passo_camera(mut j: Jogo, dt: f64) {
+    let ax = std.f64.clamp(j.x + j.olha * 34.0 - TELA_L / 2.0, 0.0, MUNDO_L - TELA_L)
+    let ay = std.f64.clamp(j.y - 172.0, 0.0, MUNDO_A - TELA_A)
+    let k = std.f64.min(1.0, dt * 5.0)
+    j.cam.x += (ax - j.cam.x) * k
+    j.cam.y += (ay - j.cam.y) * k
+}

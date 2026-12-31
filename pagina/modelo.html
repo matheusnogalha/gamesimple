@@ -3,293 +3,198 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cozinha dos monstros</title>
-<meta name="claude:search" content="Protótipo jogável de um jogo de ação e culinária em pixel art. A pessoa caça ingredientes vivos numa masmorra, volta antes do gongo do jantar e monta pratos numa panela de 9 espaços para clientes monstros. Usa teclado e mouse. Lembra roguelites de mineração contra o tempo e quebra-cabeças de tabuleiro.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&family=Jersey+10&display=swap">
+<title>O vale que acorda</title>
+<meta name="claude:search" content="Primeiro capítulo jogável de O vale que acorda, um jogo de plataforma e culinária em pixel art. Pimenta troca de máscara para atravessar o vale, enche a cesta antes do gongo e escolhe à mesa quem come e quem fica com fome. O dia recomeça e só ela lembra. Feito em Blood e compilado para WebAssembly.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@500;700&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
-body{margin:0;color-scheme:light;color:#2a1424;font:600 16px/1.5 Nunito,"Trebuchet MS",sans-serif;background:#c93a2b repeating-conic-gradient(#d64a38 0 25%,#c93a2b 0 50%) 0 0/72px 72px}
-main{max-width:1120px;margin:0 auto;padding:20px 16px 40px}
-#mesa{position:relative;background:#fff3dc;padding:10px;border-radius:18px;box-shadow:0 10px 0 #7c1d18}
-canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:10px;background:#170f2a;cursor:crosshair;image-rendering:auto;touch-action:manipulation}
-#mesa:fullscreen{display:grid;place-items:center;border-radius:0;background:#170f2a;padding:0}
-#mesa:fullscreen canvas{width:min(100vw,177.78vh);border-radius:0}
-#pausa{position:absolute;inset:10px;border:0;border-radius:10px;background:#170f2ad9;color:#fff3dc;font:400 40px "Jersey 10",sans-serif;cursor:pointer}
+body{margin:0;color-scheme:dark;color:#f3e2c4;font:500 17px/1.5 "Alegreya Sans","Segoe UI",sans-serif;background:linear-gradient(#141a3a,#3a2c58 45%,#8a3f58 85%,#dd6a42) fixed}
+main{max-width:1240px;margin:0 auto;padding:16px 16px 40px}
+#palco{position:relative}
+canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:6px;background:#0b0818;touch-action:manipulation}
+#palco:fullscreen{display:grid;place-items:center;background:#0b0818}
+#palco:fullscreen canvas{width:min(100vw,177.78vh);border-radius:0}
+#pausa{position:absolute;inset:0;border:0;border-radius:6px;background:#0b0818cc;color:#fff3dc;font:700 32px Alegreya,Georgia,serif;cursor:pointer}
 [hidden]{display:none!important}
-nav{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0 16px}
-nav button{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#2a1424;color:#fff3dc;font:800 16px Nunito,sans-serif;cursor:pointer}
-button:focus-visible,canvas:focus-visible{outline:3px solid #ffd257;outline-offset:3px}
-#ajuda{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px 32px;background:#fff3dc;border-radius:18px;padding:22px 24px}
-h2{font:400 32px/1 "Jersey 10",sans-serif;margin:0 0 8px;color:#a8281d}
-p{margin:0 0 6px}
-#toque{display:none}
-@media(pointer:coarse){#toque{display:block;color:#fff3dc;margin-top:18px}}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 22px}
+nav button{min-height:44px;padding:0 18px;border:1px solid #f3e2c455;border-radius:6px;background:#140f22aa;color:#fff3dc;font:700 16px "Alegreya Sans",sans-serif;cursor:pointer}
+nav button:hover{background:#140f22}
+button:focus-visible,canvas:focus-visible{outline:3px solid #ffd27a;outline-offset:3px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px 32px;margin:0;padding:20px 22px;background:#140f22aa;border-radius:6px}
+dt{font:700 20px Alegreya,Georgia,serif;color:#ffd27a}
+dd{margin:0}
+#dedos{display:none;justify-content:space-between;gap:8px;margin-top:10px;user-select:none;-webkit-user-select:none}
+#dedos div{display:flex;gap:8px;flex-wrap:wrap}
+#dedos button{width:54px;height:54px;border:0;border-radius:27px;background:#fff3dc33;color:#fff;font:700 18px "Alegreya Sans",sans-serif;touch-action:none}
+@media(pointer:coarse){#dedos{display:flex}}
 </style>
 </head>
 <body>
 <main>
-  <div id="mesa">
-    <canvas id="jogo" width="960" height="540" tabindex="0" aria-label="Cozinha dos monstros, área do jogo"></canvas>
+  <div id="palco">
+    <canvas id="jogo" width="1440" height="810" tabindex="0" aria-label="O vale que acorda, área do jogo"></canvas>
     <button id="pausa" hidden>Pausado. Clique para voltar</button>
   </div>
-  <p id="toque">A caçada precisa de teclado. Abra esta página no computador.</p>
+  <div id="dedos"><div><button data-b="4" aria-label="Esquerda">◀</button><button data-b="8" aria-label="Direita">▶</button></div><div><button data-b="256">1</button><button data-b="512">2</button><button data-b="1024">3</button><button data-b="32" aria-label="Ação">✦</button><button data-b="16" aria-label="Pulo">▲</button></div></div>
   <nav><button id="cheia">Tela cheia</button><button id="som" aria-pressed="true">Som ligado</button></nav>
-  <section id="ajuda">
-    <div><h2>Caçar</h2><p>WASD ou setas para andar. O mouse mira. Clique ou espaço para cortar, segurando para repetir. Shift para esquivar.</p><p>Volte pela porta no alto antes de o tempo acabar.</p></div>
-    <div><h2>Cozinhar</h2><p>Escolha um cliente e um ingrediente, depois clique na panela. Clique de novo na casa para tirar.</p><p>A casa quente vale em dobro.</p></div>
-    <div><h2>Combinar</h2><p>Cogumelos gostam de ficar juntos. Tomates se estragam lado a lado. Queijo derrete perto de tomate.</p></div>
-  </section>
+  <dl>
+    <div><dt>Andar</dt><dd>Setas ou A e D. Espaço, W ou Z pula; segure para ir mais alto.</dd></div>
+    <div><dt>Máscaras</dt><dd>1, 2 e 3 põem e tiram. Shift ou X usa a força da máscara. No ar, trocar dá um impulso.</dd></div>
+    <div><dt>À mesa</dt><dd>Setas para os lados escolhem quem, para cima e para baixo servem. Enter confirma. O mouse também funciona.</dd></div>
+    <div><dt>Pausa</dt><dd>P para o dia.</dd></div>
+  </dl>
 </main>
 <script>
 {
-const WASM = '%%WASM%%';
-const tela = document.getElementById('jogo'), g = tela.getContext('2d'), E = 3;
+const WASM = '%%WASM%%', ARTE = %%ARTE%%, FIGS = %%FIGS%%;
+const tela = document.getElementById('jogo'), g = tela.getContext('2d'), E = 3, L = 480, A = 270;
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const img = {};
+const carrega = () => Promise.all(Object.entries(ARTE).map(([n, d]) => { const i = img[n] = new Image(); i.src = 'data:image/png;base64,' + d; return i.decode(); }));
+const fonte = t => t >= 18 ? `700 ${t * E}px Alegreya,Georgia,serif` : `${t >= 13 ? 500 : 700} ${t * E}px "Alegreya Sans","Segoe UI",sans-serif`;
+const lados = { l: 'left', c: 'center', r: 'right' };
 
-// ── figuras: cada uma é pintada ponto a ponto e ganha contorno sozinha ──
-const figs = {};
-function figura(nome, w, h, pinta, contorno = '#1a0f26') {
-  const m = Array.from({ length: h }, () => Array(w).fill(null));
-  const p = {
-    ponto(x, y, c) { if (m[y] && x >= 0 && x < w) m[y][x] = c; },
-    ret(x, y, a, b, c) { for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) p.ponto(i, j, c); },
-    ell(cx, cy, rx, ry, c, corte = 99) {
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++)
-        if (j < corte && ((i + .5 - cx) / rx) ** 2 + ((j + .5 - cy) / ry) ** 2 <= 1) m[j][i] = c;
-    },
-    onde(teste, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (teste(i, j)) m[j][i] = c; },
-  };
-  pinta(p);
-  const salva = (n, cor) => {
-    const c = document.createElement('canvas'); c.width = w + 2; c.height = h + 2;
-    const x = c.getContext('2d'), cheio = (i, j) => m[j]?.[i];
-    for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
-      const v = cheio(i, j), borda = !v && (cheio(i - 1, j) || cheio(i + 1, j) || cheio(i, j - 1) || cheio(i, j + 1));
-      if (v || borda) { x.fillStyle = cor || v || contorno; x.fillRect(i + 1, j + 1, 1, 1); }
-    }
-    figs[n] = c;
-  };
-  salva(nome); salva(nome + '_dor', '#ffffff'); salva(nome + '_falta', '#46335f'); salva(nome + '_vazio', '#4a3560');
-  return m;
+// ── partículas, no mundo ──
+let pts = [], cam = [0, 0], hora = 0, forma = 0;
+const sorteio = (a, b) => a + Math.random() * (b - a);
+const cores = { pedra: ['#a08a86', '#6a6072', '#e0b090'], po: ['#c9a98a', '#8a7a78'], agua: ['#9fd0e0', '#dff4ff'], troca0: ['#ffd0a0', '#d1403a'], troca1: ['#e8a56c', '#fff0c0'], troca2: ['#9cc487', '#d8e6a0'], troca3: ['#f0a8c0', '#fff0dc'], abraco: ['#fff3dc', '#ffd27a', '#ff9a8a'], pega0: ['#e8a56c', '#fff3dc'], pega1: ['#ff9a4a', '#ffd98a'], pega2: ['#ffd45a', '#fff8e0'] };
+function solta(tipo, x, y) {
+  const c = cores[tipo] || ['#fff'], q = tipo === 'abraco' ? 70 : tipo === 'pedra' ? 34 : tipo.startsWith('troca') ? 20 : 11, f = tipo === 'abraco' ? 130 : tipo === 'po' ? 35 : 95;
+  for (let i = 0; i < q; i++) { const a = sorteio(0, 6.28), v = sorteio(.2, 1) * f; pts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (tipo === 'agua' ? 90 : 25), g: tipo === 'abraco' ? -25 : tipo.startsWith('troca') ? 20 : 260, t: sorteio(.3, tipo === 'abraco' ? 1.8 : .8), c: c[i % c.length], s: Math.random() < .3 ? 2 : 1 }); }
 }
-const olho = '#24122e';
-function pimenta(p) {
-  p.ell(9, 11, 6.4, 5.6, '#d8472b');
-  p.ell(9, 12, 4.6, 3.8, '#f6c79a');
-  p.ret(4, 8, 10, 2, '#d8472b');
-  p.ell(6, 4, 3.4, 3.2, '#fff8ea'); p.ell(12, 4, 3.4, 3.2, '#fff8ea'); p.ell(9, 3, 3.6, 3, '#ffffff');
-  p.ret(5, 6, 8, 2, '#e6d6c2');
-  p.ret(6, 11, 2, 2, olho); p.ret(10, 11, 2, 2, olho); p.ponto(6, 11, '#fff'); p.ponto(10, 11, '#fff');
-  p.ponto(5, 13, '#f0937a'); p.ponto(12, 13, '#f0937a'); p.ret(8, 14, 2, 1, '#a83c33');
-  p.ret(5, 16, 8, 4, '#2f8f9d'); p.ret(7, 16, 4, 4, '#fff3dc'); p.ret(3, 16, 2, 3, '#f6c79a'); p.ret(13, 16, 2, 3, '#f6c79a');
-  p.ret(6, 20, 2, 2, '#5b2f3a'); p.ret(10, 20, 2, 2, '#5b2f3a');
-}
-const mp = figura('pimenta', 18, 22, pimenta);
-figura('pimenta_caida', 22, 18, p => { for (let j = 0; j < 22; j++) for (let i = 0; i < 18; i++) if (mp[j][i]) p.ponto(j, i, mp[j][i]); });
-for (const o of [0, 1]) {
-  const f = o ? '_ouro' : '', c = o ? '#fff6c2' : '#1a0f26';
-  const cog = p => {
-    p.ell(8, 11, 4, 4, '#fbe6c6');
-    p.ell(8, 6.6, 7.4, 6, o ? '#ffbe1f' : '#b9653a', 9); p.ell(6, 4, 3, 2, o ? '#ffe07a' : '#d98a55');
-    p.ell(4, 6.5, 1.5, 1.5, '#fff3dc'); p.ell(10.5, 3.5, 1.6, 1.4, '#fff3dc'); p.ell(12.5, 7, 1.3, 1.2, '#fff3dc');
-    p.ret(6, 10, 1, 2, olho); p.ret(9, 10, 1, 2, olho); p.ret(7, 12, 2, 1, '#b86a5a');
-  };
-  const tom = p => {
-    p.ell(8, 9, 7, 6, o ? '#ffa81f' : '#e23a2e'); p.ell(7, 8, 5.4, 4.4, o ? '#ffc545' : '#f25a45'); p.ell(4.5, 7, 1.4, 1.6, '#ffe0cf');
-    p.ret(5, 2, 6, 2, '#3f9a5a'); p.ret(7, 0, 2, 3, '#2d7746'); p.ponto(4, 3, '#3f9a5a'); p.ponto(11, 3, '#3f9a5a'); p.ponto(6, 4, '#3f9a5a'); p.ponto(9, 4, '#3f9a5a');
-    p.ret(4, 8, 2, 1, olho); p.ret(10, 8, 2, 1, olho); p.ret(5, 9, 2, 2, olho); p.ret(9, 9, 2, 2, olho); p.ret(6, 12, 4, 1, '#7c1420');
-  };
-  const que = (p, dx) => {
-    p.onde((x, y) => x >= 1 + dx && x <= 14 + dx && y <= 12 && y >= 8 - (x - 1 - dx) * .5, o ? '#ffe678' : '#ffc93d');
-    p.onde((x, y) => x >= 1 + dx && x <= 14 + dx && y <= 8 && y >= 8 - (x - 1 - dx) * .5 && y <= 9 - (x - 1 - dx) * .5 + 1, o ? '#fffbe0' : '#ffe48a');
-    p.ell(12.5 + dx, 5, 1.3, 1.3, '#d98d1c'); p.ell(3.5 + dx, 11, 1.2, 1, '#d98d1c'); p.ell(12 + dx, 11, 1, 1, '#d98d1c');
-    p.ret(6 + dx, 8, 1, 2, olho); p.ret(10 + dx, 8, 1, 2, olho); p.ret(8 + dx, 10, 1, 1, '#a05a14');
-  };
-  figura('cogumelo' + f, 16, 15, cog, c); figura('cogumelo' + f + '_vivo', 16, 15, cog, c);
-  figura('tomate' + f, 16, 15, tom, c); figura('tomate' + f + '_vivo', 16, 15, tom, c);
-  figura('queijo' + f, 16, 14, p => que(p, 0), c);
-  for (const a of [0, 1]) figura('queijo' + f + '_vivo' + (a || ''), 26, 16, p => {
-    const y = a ? 9 : 4;
-    p.ell(4, y, 4, 3, '#8a63b8'); p.ell(22, y, 4, 3, '#8a63b8'); p.ell(4, y + 1, 2.4, 1.6, '#b48ad8'); p.ell(22, y + 1, 2.4, 1.6, '#b48ad8');
-    que(p, 5);
-  }, c);
-}
-figura('grumo', 22, 22, p => {
-  p.ell(11, 19, 10, 7, '#5b3b7a'); p.ret(7, 14, 8, 8, '#fff3dc'); p.ret(8, 16, 6, 1, '#e6d0b0');
-  p.ell(2.5, 8, 2.5, 2, '#5f9a4a'); p.ell(19.5, 8, 2.5, 2, '#5f9a4a');
-  p.ell(11, 7.5, 7.6, 7.2, '#79b85a'); p.ell(10, 5.5, 5.4, 4, '#93cf6c');
-  p.ret(5, 1, 3, 1, '#3c2a48'); p.ret(9, 0, 5, 2, '#3c2a48'); p.ret(14, 1, 2, 1, '#3c2a48');
-  p.ell(7.5, 7.5, 1.7, 1.8, '#fff'); p.ell(14.5, 7.5, 2.8, 2.8, '#ffd257'); p.ell(14.5, 7.5, 1.9, 1.9, '#fff');
-  p.ret(7, 7, 2, 2, olho); p.ret(14, 7, 2, 2, olho); p.ponto(17, 10, '#ffd257'); p.ponto(17, 12, '#ffd257');
-  p.ell(11, 9.8, 1.6, 1.2, '#5f9a4a'); p.ret(7, 12, 8, 1, '#33502a'); p.ret(7, 10, 1, 2, '#fff8ea'); p.ret(14, 10, 1, 2, '#fff8ea');
-  p.ret(8, 14, 2, 2, '#e23a2e'); p.ret(12, 14, 2, 2, '#e23a2e'); p.ret(10, 14, 2, 2, '#a8281d');
-});
-figura('traca', 22, 22, p => {
-  p.ell(4.5, 11, 4.5, 7, '#c9789a'); p.ell(17.5, 11, 4.5, 7, '#c9789a'); p.ell(4, 10, 2.4, 3, '#ffd9a8'); p.ell(18, 10, 2.4, 3, '#ffd9a8'); p.ell(4, 10, 1.2, 1.5, '#7a2f56'); p.ell(18, 10, 1.2, 1.5, '#7a2f56');
-  p.ret(6, 0, 2, 1, '#f3e2c4'); p.ret(8, 1, 1, 3, '#f3e2c4'); p.ret(14, 0, 2, 1, '#f3e2c4'); p.ret(13, 1, 1, 3, '#f3e2c4');
-  p.ell(11, 17, 5, 5, '#e8d2ac'); p.ret(8, 18, 6, 1, '#c9a878'); p.ret(8, 20, 6, 1, '#c9a878');
-  p.ell(11, 8, 5.6, 5, '#fbefd8'); p.ell(11, 13, 6, 2, '#2f8f9d'); p.ell(11, 13.6, 1.3, 1.2, '#ffd257');
-  p.ell(8, 8, 2.1, 2.5, olho); p.ell(14, 8, 2.1, 2.5, olho); p.ponto(7, 7, '#fff'); p.ponto(13, 7, '#fff');
-  p.ponto(6, 11, '#f0937a'); p.ponto(15, 11, '#f0937a'); p.ret(10, 11, 2, 1, '#a83c33');
-});
-figura('pedra', 22, 19, p => { p.ell(11, 11, 10, 8, '#4d5a78'); p.ell(10, 8, 8, 5.4, '#7384a3'); p.ell(8, 6.5, 4, 2.2, '#97a8c2'); p.ret(14, 12, 4, 1, '#36405a'); p.ret(5, 14, 3, 1, '#36405a'); p.ell(17, 15.5, 3, 1.8, '#4e9a78'); });
-figura('coracao', 9, 8, p => { p.ell(2.8, 2.8, 2.7, 2.6, '#f0503c'); p.ell(6.2, 2.8, 2.7, 2.6, '#f0503c'); p.onde((x, y) => y >= 3 && Math.abs(x - 4) <= 7 - y, '#f0503c'); p.ponto(2, 1, '#ffd0c4'); });
-figura('estrela', 9, 9, p => { const l = [[4, 4], [4, 4], [3, 5], [0, 8], [1, 7], [2, 6], [2, 6], [1, 7], [1, 1]]; l.forEach(([a, b], y) => p.ret(a, y, b - a + 1, 1, '#ffd257')); p.ponto(4, 7, null); p.ponto(7, 8, '#ffd257'); });
-figura('moeda', 9, 9, p => { p.ell(4.5, 4.5, 4.4, 4.4, '#e09a1c'); p.ell(4.2, 4.2, 3.2, 3.2, '#ffd257'); p.ret(4, 2, 1, 4, '#b8741a'); });
-figura('faca', 16, 14, p => { p.onde((x, y) => x >= 5 && y >= 2 && y <= 8 && x <= 15 - Math.max(0, y - 5) * 1.5, '#dbe6f0'); p.ret(5, 2, 10, 2, '#ffffff'); p.ret(0, 3, 5, 3, '#8a4a2c'); p.ponto(1, 4, '#ffd257'); p.ponto(3, 4, '#ffd257'); });
+const vaga = Array.from({ length: 26 }, () => [sorteio(0, L), sorteio(0, A), sorteio(4, 12), sorteio(0, 6)]);
 
-// ── cenários, pintados uma vez ──
-let semente = 7;
-const acaso = () => (semente = semente * 16807 % 2147483647) / 2147483647;
-function cenario(w, h, pinta) { const c = document.createElement('canvas'); c.width = w; c.height = h; pinta(c.getContext('2d')); return c; }
-const mistura = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
-function masmorra(aberta) {
-  return cenario(320, 600, c => {
-    semente = 7;
-    const r = (x, y, w, h, cor) => { c.fillStyle = cor; c.fillRect(x, y, w, h); };
-    for (let y = 0; y < 600; y += 20) for (let x = (y / 20 % 2) * -14; x < 320; x += 28) {
-      const base = mistura('#35507a', '#2c6a68', Math.min(1, y / 420)), t = y > 400 ? mistura(base, '#6a3d74', .7) : base;
-      r(x, y, 28, 20, mistura(t, '#10122c', .34)); r(x, y, 27, 19, mistura(t, '#10122c', acaso() * .16)); r(x, y, 27, 1, mistura(t, '#ffffff', .12));
-      if (acaso() < .13) { r(x + 6, y + 8, 7, 1, '#1b2747'); r(x + 12, y + 9, 1, 4, '#1b2747'); }
-      if (acaso() < .1) { r(x + 4, y + 12, 6, 3, '#4e9a78'); r(x + 6, y + 10, 3, 2, '#74c08f'); }
-      if (y > 400 && acaso() < .14) { r(x + 8, y + 5, 2, 6, '#ffd257'); r(x + 6, y + 7, 6, 2, '#ffd257'); }
-    }
-    for (let y = 0; y < 600; y += 14) for (const x of [0, 308]) { r(x, y, 12, 14, '#171532'); r(x + 1, y + 1, 10, 11, y / 14 % 2 ? '#3a3462' : '#443d70'); }
-    for (let x = 0; x < 320; x += 20) { r(x, 0, 20, 24, '#171532'); r(x + 1, 1, 18, 10, '#443d70'); r(x + 1, 13, 18, 10, '#3a3462'); }
-    r(140, 0, 40, 26, '#6b3a22'); r(144, 3, 32, 23, '#ffb443'); r(148, 7, 24, 19, '#ffe3a0');
-    for (let i = 0; i < 5; i++) { c.fillStyle = '#ffc86022'; c.beginPath(); c.ellipse(160, 28, 26 + i * 9, 10 + i * 8, 0, 0, 7); c.fill(); }
-    for (const x of [128, 190]) { r(x, 8, 3, 9, '#6b3a22'); r(x - 1, 3, 5, 6, '#f0503c'); r(x, 2, 3, 5, '#ffd257'); }
-    if (!aberta) for (let i = 0; i < 90; i++) {
-      const x = 8 + i * 3.5; c.strokeStyle = ['#4a2b22', '#6d4128', '#8a5a34'][i % 3]; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(x, 388 + acaso() * 8); c.quadraticCurveTo(x + acaso() * 30 - 15, 402, x + acaso() * 26 - 13, 408 + acaso() * 10); c.stroke();
-      if (i % 9 === 4) { r(x, 396, 4, 3, '#4e9a78'); r(x + 2, 393, 3, 3, '#74c08f'); }
-    } else for (const lado of [0, 1]) for (let i = 0; i < 9; i++) { c.strokeStyle = ['#4a2b22', '#6d4128'][i % 2]; c.lineWidth = 3; c.beginPath(); const x = lado ? 310 - i * 3 : 10 + i * 3; c.moveTo(x, 384); c.lineTo(x + (lado ? -4 : 4), 400 + acaso() * 12); c.stroke(); }
-  });
+// ── o vale ──
+const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x * E, y * E, w * E, h * E); };
+const D = (i, sx, sy, w, h, x, y) => g.drawImage(i, sx, sy, w, h, x * E, y * E, w * E, h * E);
+function repete(i, dx, y) { const w = i.width; let x = -(((dx % w) + w) % w); for (; x < L; x += w) g.drawImage(i, Math.round(x) * E, y * E, w * E, i.height * E); }
+function vale(cx, cy, h, agora) {
+  cam = [cx, cy]; hora = h;
+  const t = h / 1000, tarde = Math.min(1, Math.max(0, (t - .2) / .35)), noite = Math.min(1, Math.max(0, (t - .72) / .24)), dy = (162 - cy) * .12;
+  D(img.ceu_dia, 0, 0, L, A, 0, 0);
+  if (tarde) { g.globalAlpha = tarde; D(img.ceu_tarde, 0, 0, L, A, 0, 0); }
+  if (noite) { g.globalAlpha = noite; D(img.ceu_noite, 0, 0, L, A, 0, 0); }
+  g.globalAlpha = 1;
+  // o gigante respira
+  D(img.gigante, 0, 0, 620, 230, Math.round(-20 - cx * .035), 34 + dy * .4 + (calmo ? 0 : Math.round(Math.sin(agora / 1900) * 1.4)));
+  repete(img.serra, cx * .12, 112 + Math.round(dy * .8)); repete(img.colina, cx * .28, 148 + Math.round(dy * 1.6));
+  const v = noite * .5; if (tarde < 1) { g.globalAlpha = (1 - tarde) * .16; R('#ffe9b8', 0, 0, L, A); } if (v) { g.globalAlpha = v; R('#0c1030', 0, 0, L, A); } g.globalAlpha = 1;
+  D(img.terreno, cx, cy, L, A, 0, 0);
+  if (tarde < 1) { g.globalCompositeOperation = 'soft-light'; g.globalAlpha = (1 - tarde) * .5; R('#fff0c0', 0, 0, L, A); g.globalCompositeOperation = 'source-over'; }
+  if (noite) { g.globalAlpha = noite * .38; R('#0c1030', 0, 0, L, A); } g.globalAlpha = 1;
+  for (const p of vaga) { const x = ((p[0] - cx * .6 + agora / 1000 * p[2]) % L + L) % L, y = p[1] + Math.sin(agora / 900 + p[3]) * 6; g.globalAlpha = .25 + .35 * Math.sin(agora / 500 + p[3]) ** 2; R(noite > .5 ? '#d8f0a0' : '#ffe2b0', Math.round(x), Math.round(y), 1, 1); } g.globalAlpha = 1;
 }
-const cozinha = cenario(320, 180, c => {
-  const r = (x, y, w, h, cor) => { c.fillStyle = cor; c.fillRect(x, y, w, h); };
-  for (let y = 0; y < 130; y += 13) for (let x = (y / 13 % 2) * -13; x < 320; x += 26) { r(x, y, 26, 13, '#6e2f35'); r(x, y, 25, 12, (x + y) % 3 ? '#8a3d3c' : '#944642'); }
-  r(20, 60, 60, 4, '#4c2320'); r(240, 58, 64, 4, '#4c2320');
-  [['#2f8f9d', 24], ['#ffd257', 36], ['#79b85a', 48], ['#c9789a', 62]].forEach(([cor, x]) => { r(x, 48, 9, 12, cor); r(x + 2, 45, 5, 3, '#fff3dc'); });
-  r(126, 66, 68, 64, '#3a1a22'); c.fillStyle = '#3a1a22'; c.beginPath(); c.arc(160, 68, 34, Math.PI, 0); c.fill();
-  for (let i = 0; i < 7; i++) { c.fillStyle = ['#f0503c', '#ff8a2c', '#ffd257'][i % 3]; c.beginPath(); c.moveTo(132 + i * 8, 130); c.lineTo(138 + i * 8, 92 + i % 3 * 10); c.lineTo(144 + i * 8, 130); c.fill(); }
-  for (let i = 0; i < 6; i++) { c.fillStyle = '#ffb44314'; c.beginPath(); c.arc(160, 110, 50 + i * 22, 0, 7); c.fill(); }
-  r(0, 130, 320, 50, '#5a2f22'); r(0, 130, 320, 4, '#c58a52'); r(0, 134, 320, 4, '#9a6238');
-  for (let x = 0; x < 320; x += 40) r(x, 138, 1, 42, '#43211a');
-});
-const jantar = cenario(320, 180, c => {
-  c.fillStyle = '#5a2738'; c.fillRect(0, 0, 320, 180);
-  for (let y = 0; y < 180; y += 12) for (let x = (y / 12 % 2) * 12; x < 320; x += 24) { c.fillStyle = '#643042'; c.fillRect(x, y, 12, 12); }
-  c.fillStyle = '#3d1a2a'; c.fillRect(0, 0, 320, 17); c.fillRect(0, 119, 194, 61);
-});
-const fundos = { masmorra0: masmorra(false), masmorra1: masmorra(true) };
-
-// ── pintor: lê uma linha de comando do jogo por vez ──
-const fonte = t => `${t >= 14 ? 400 : 800} ${t * E}px ${t >= 14 ? '"Jersey 10",' : ''}Nunito,"Trebuchet MS",sans-serif`;
-const alinhado = { l: 'left', c: 'center', r: 'right' };
-function pinta(linhas, agora) {
-  g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.textBaseline = 'top';
-  let tremendo = false;
+function pinta(linhas, agora, dt) {
+  let sx = 0, sy = 0; const k = linhas.find(l => l[0] === 'K' && l[1] === ' ');
+  if (k && !calmo) { const f = +k.slice(2); sx = Math.round(sorteio(-f, f)); sy = Math.round(sorteio(-f, f)); }
+  g.setTransform(1, 0, 0, 1, sx * E, sy * E); g.imageSmoothingEnabled = false; g.textBaseline = 'top';
+  for (const p of pts) { p.t -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; } pts = pts.filter(p => p.t > 0).slice(-500);
+  let soltas = false;
+  const poeira = () => { if (soltas) return; soltas = true; for (const p of pts) { g.globalAlpha = Math.min(1, p.t * 3); R(p.c, Math.round(p.x - cam[0]), Math.round(p.y - cam[1]), p.s, p.s); } g.globalAlpha = 1; };
   for (const l of linhas) {
     const a = l.split(' ');
     switch (a[0]) {
-      case 'K': if (!calmo) { g.setTransform(1, 0, 0, 1, a[1] * E, a[2] * E); tremendo = true; } break;
-      case 'F':
-        if (a[1] === 'masmorra') g.drawImage(fundos['masmorra' + a[3]], 0, +a[2], 320, 180, 0, 0, 960, 540);
-        else g.drawImage(a[1] === 'jantar' ? jantar : cozinha, 0, 0, 960, 540);
-        break;
+      case 'V': vale(+a[1], +a[2], +a[3], agora); forma = +a[6]; break;
       case 'S': {
-        let nome = a[1]; if (nome.startsWith('queijo') && nome.endsWith('_vivo') && agora % 240 > 120) nome += '1';
-        const f = figs[nome]; if (!f) break;
-        const w = f.width * a[4] * E, h = f.height * a[4] * E, x = a[2] * E, y = a[3] * E;
-        g.save(); g.translate(x, y); if (a[5] === '1') g.scale(-1, 1); g.drawImage(f, Math.round(-w / 2), -h, w, h); g.restore(); break;
+        const q = FIGS[a[1]] || FIGS[a[1] + Math.floor(agora / (a[1].endsWith('_para') ? 190 : 85)) % 6]; if (!q) break;
+        const w = q[2] * a[4], h = q[3] * a[4], pe = q[2] === 64 ? 4 * a[4] : 0;
+        g.globalAlpha = a[6] / 100; g.save(); g.translate(a[2] * E, a[3] * E); if (a[5] === '1') g.scale(-1, 1);
+        g.drawImage(img.figuras, q[0], q[1], q[2], q[3], -Math.floor(w / 2) * E, (-h + pe) * E, w * E, h * E); g.restore(); g.globalAlpha = 1; break;
       }
+      case 'G': for (let i = 0; i < a[3]; i++) { const x = +a[1] + i, y = Math.round(Math.sin((x + cam[0]) * .09 + agora / 600) * 1.5); if (x < 0 || x > L) continue; g.globalAlpha = .72; R('#3f7c8c', x, +a[2] + y, 1, a[4] - y); g.globalAlpha = 1; R((x + cam[0] + Math.floor(agora / 160)) % 17 < 9 ? '#d8f0e8' : '#8cc4c8', x, +a[2] + y, 1, 1); } break;
+      case 'N': g.globalAlpha = .16; R('#eafaff', +a[1], +a[2], +a[3], +a[4]); for (let i = 0; i < 30; i++) { const x = +a[1] + (i * 37.7) % a[3], y = +a[2] + a[4] - ((agora / (7 + i % 5) + i * 71) % a[4]); g.globalAlpha = .85; R('#ffffff', Math.round(x + Math.sin(agora / 300 + i) * 2), Math.round(y), 1 + i % 2, 7 + i % 9); } g.globalAlpha = 1; break;
       case 'Q': g.fillStyle = a[6]; g.beginPath(); g.roundRect(a[1] * E, a[2] * E, a[3] * E, a[4] * E, a[5] * E); g.fill(); break;
       case 'C': g.fillStyle = a[4]; g.beginPath(); g.arc(a[1] * E, a[2] * E, a[3] * E, 0, 7); g.fill(); break;
-      case 'A': {
-        const p = a[4] / 1000, ang = a[3] / 1000, de = ang - 1.3, ate = de + 2.6 * Math.min(1, p * 1.7);
-        g.lineCap = 'round';
-        for (const [r, w, cor] of [[24, 9, '#ffffff55'], [27, 5, '#ffffff']]) { g.globalAlpha = 1 - p * .7; g.strokeStyle = cor; g.lineWidth = w * E / 2; g.beginPath(); g.arc(a[1] * E, a[2] * E, r * E, de, ate); g.stroke(); }
-        g.globalAlpha = 1; break;
-      }
-      case 'L': {
-        const v = g.createRadialGradient(a[1] * E, a[2] * E, 150, a[1] * E, a[2] * E, 560);
-        v.addColorStop(0, '#0d081800'); v.addColorStop(1, '#0d0818c8'); g.fillStyle = v; g.fillRect(-20, -20, 1000, 580);
-        if (tremendo) g.setTransform(1, 0, 0, 1, 0, 0); break;
-      }
-      case 'T': g.font = fonte(+a[1]); g.textAlign = alinhado[a[2]]; g.fillStyle = a[3]; g.fillText(a.slice(6).join(' '), a[4] * E, a[5] * E); break;
-      case 'W': {
-        g.font = fonte(+a[1]); g.textAlign = 'left'; g.fillStyle = a[2];
-        let linha = '', y = a[4] * E; const max = a[5] * E;
-        for (const p of a.slice(6)) { if (linha && g.measureText(linha + ' ' + p).width > max) { g.fillText(linha, a[3] * E, y); linha = p; y += a[1] * E * 1.3; } else linha = linha ? linha + ' ' + p : p; }
-        g.fillText(linha, a[3] * E, y); break;
-      }
+      case 'R': g.strokeStyle = a[4]; g.lineWidth = 2 * E; g.beginPath(); g.arc(a[1] * E, a[2] * E, a[3] * E, 0, 7); g.stroke(); break;
+      case 'H': { const x = a[1] * E, y = a[2] * E, r = a[3] * E, c = g.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, a[4] + 'aa'); c.addColorStop(1, a[4] + '00'); g.fillStyle = c; g.fillRect(x - r, y - r, r * 2, r * 2); break; }
+      case 'T': poeira(); g.font = fonte(+a[1]); g.textAlign = lados[a[2]]; g.fillStyle = a[3]; if (a[3] !== '#4a2f3a' && a[3] !== '#7a4a4a') { g.shadowColor = '#0b0818'; g.shadowBlur = 5; g.shadowOffsetY = 2; } g.fillText(a.slice(6).join(' '), a[4] * E, a[5] * E); g.shadowBlur = g.shadowOffsetY = 0; g.shadowColor = 'transparent'; break;
+      case 'W': escreve(1e9, +a[1], a[2], +a[3], +a[4], +a[5], a.slice(6)); break;
+      case 'U': escreve(+a[1], +a[2], a[3], +a[4], +a[5], +a[6], a.slice(7)); break;
+      case 'D': g.globalAlpha = a[1] / 100; g.fillStyle = a[2]; g.fillRect(-60, -60, 1560, 930); g.globalAlpha = 1; break;
+      case 'P': solta(a[1], +a[2], +a[3]); break;
       case 'E': toca(a[1]); break;
     }
   }
+  poeira();
+}
+function escreve(letras, tam, cor, x, y, larg, palavras) {
+  g.font = fonte(tam); g.textAlign = 'left'; g.fillStyle = cor; let px = 0, py = y * E, s = 0; const vao = g.measureText(' ').width;
+  for (const p of palavras) { const w = g.measureText(p).width; if (px && px + w > larg * E) { px = 0; py += tam * E * 1.25; } if (s < letras) g.fillText(p.slice(0, letras - s), x * E + px, py); px += w + vao; s += p.length + 1; }
 }
 
-// ── sons, feitos na hora ──
-let audio, mudo = false;
-function nota(freq, dura, tipo = 'square', vol = .06, quando = 0, fim = freq) {
+// ── sons e música, feitos na hora ──
+let audio, saida, mudo = false;
+function nota(f, dura, tipo = 'sine', vol = .06, quando = 0, fim = f, ataque = .005) {
   const t = audio.currentTime + quando, o = audio.createOscillator(), v = audio.createGain();
-  o.type = tipo; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, fim), t + dura);
-  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0001, t + dura); o.connect(v).connect(audio.destination); o.start(t); o.stop(t + dura);
+  o.type = tipo; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, fim), t + dura);
+  v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + ataque); v.gain.exponentialRampToValueAtTime(.0001, t + dura); o.connect(v).connect(saida); o.start(t); o.stop(t + dura + .02);
 }
+function ruido(dura, vol, corte) { const n = audio.sampleRate * dura | 0, b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const s = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = corte; v.gain.value = vol; s.connect(f).connect(v).connect(saida); s.start(); }
+const escala = [523, 587, 659, 784, 880, 1047, 1175];
 const sons = {
-  corte: () => nota(700, .08, 'triangle', .07, 0, 240), acerto: () => nota(190, .1, 'square', .07, 0, 80), pega: () => { nota(620, .07); nota(930, .1, 'square', .05, .06); },
-  dano: () => nota(240, .25, 'sawtooth', .08, 0, 60), queda: () => [330, 262, 196, 131].forEach((f, i) => nota(f, .3, 'triangle', .1, i * .16)), desvio: () => nota(300, .12, 'sine', .08, 0, 700),
-  gongo: () => { nota(110, 2.4, 'sine', .3, 0, 98); nota(164, 1.8, 'triangle', .12, 0, 150); nota(277, 1.1, 'sine', .08); }, porta: () => { nota(392, .1, 'triangle', .1); nota(523, .16, 'triangle', .1, .09); },
-  coloca: () => nota(420, .07, 'triangle', .12, 0, 300), tira: () => nota(520, .05, 'triangle', .07), nao: () => nota(150, .14, 'square', .05), sino: () => { nota(1320, .4, 'sine', .07); nota(1760, .3, 'sine', .04, .08); },
-  moeda: () => [784, 988, 1319].forEach((f, i) => nota(f, .14, 'square', .05, i * .07)), bravo: () => nota(140, .4, 'sawtooth', .09, 0, 70), fim: () => [523, 659, 784, 1047].forEach((f, i) => nota(f, .2, 'triangle', .1, i * .11)), compra: () => [660, 880, 1320].forEach((f, i) => nota(f, .22, 'triangle', .1, i * .08)),
+  pulo: () => nota(260, .12, 'triangle', .07, 0, 430), asa: () => { ruido(.18, .12, 1400); nota(380, .16, 'sine', .06, 0, 640); }, corrida: () => ruido(.14, .16, 3000), investe: () => { ruido(.3, .2, 500); nota(90, .3, 'sawtooth', .07, 0, 140); },
+  baque: () => { ruido(.25, .4, 260); nota(80, .25, 'sine', .25, 0, 40); }, quebra: () => { ruido(.6, .5, 900); nota(70, .4, 'square', .1, 0, 34); }, agua: () => { ruido(.5, .3, 1200); }, nao: () => nota(150, .14, 'triangle', .1, 0, 120), cansou: () => nota(440, .4, 'triangle', .08, 0, 180),
+  vira: () => nota(700, .04, 'triangle', .03), prato: () => { nota(1200, .25, 'sine', .06); nota(1810, .18, 'sine', .03); }, brinde: () => [784, 1175, 1568].forEach((f, i) => nota(f, .6, 'sine', .05, i * .09)), amigo: () => [392, 523, 659].forEach((f, i) => nota(f, .5, 'triangle', .07, i * .12)),
+  lembranca: () => [659, 988, 1319, 1976].forEach((f, i) => nota(f, 2.2, 'sine', .06, i * .16)), aviso: () => { nota(196, 1.2, 'sine', .14); nota(196, 1.2, 'sine', .14, .7); }, gongo: () => { nota(98, 4, 'sine', .34, 0, 92); nota(147, 3, 'triangle', .12, 0, 140); nota(233, 2, 'sine', .07); nota(311, 1.4, 'sine', .04); },
+  porta: () => { ruido(1.8, .4, 240); nota(55, 2, 'sawtooth', .07, 0, 48); }, olho: () => { nota(49, 4, 'sine', .3, 0, 44, .8); nota(73, 4, 'triangle', .1, .2, 70, .8); }, acorda: () => { ruido(2.4, .4, 180); [262, 392, 523].forEach((f, i) => nota(f, 3, 'sine', .06, 1 + i * .3, f, .4)); },
+  fera: () => { nota(82, 1.4, 'sawtooth', .09, 0, 58, .2); nota(87, 1.4, 'sawtooth', .07, 0, 55, .2); }, mordida: () => { ruido(.2, .4, 700); nota(180, .3, 'sawtooth', .1, 0, 60); }, abraco: () => [262, 330, 392, 523, 659].forEach((f, i) => nota(f, 2.4, 'sine', .08, i * .07, f, .03)),
+  troca0: () => nota(523, .15, 'triangle', .06, 0, 440), troca1: () => nota(784, .12, 'triangle', .07, 0, 988), troca2: () => nota(147, .2, 'triangle', .14, 0, 110), troca3: () => nota(587, .2, 'sine', .08, 0, 880),
 };
-const toca = s => { if (audio && !mudo) sons[s]?.(); };
+const toca = s => { if (!audio || mudo) return; if (s.startsWith('pega')) { const i = +s[4] - 1; nota(escala[i], .22, 'triangle', .08); nota(escala[i] * 2, .16, 'sine', .04, .04); } else sons[s]?.(); };
+// Três acordes que andam devagar. Cada máscara toca o mesmo tema com outra voz.
+const acordes = [[220, 262, 330, 494], [175, 262, 349, 440], [131, 262, 330, 392], [196, 247, 294, 392]], tema = [0, 2, 3, 2, 1, 3, 2, -1, 0, 3, 2, 1, 2, -1, 1, -1]; let passo = 0, vez = 0;
+setInterval(() => {
+  if (!audio || mudo || pausado || audio.state !== 'running') return;
+  if (vez < audio.currentTime) vez = audio.currentTime + .05;
+  while (vez < audio.currentTime + .5) {
+    const q = vez - audio.currentTime, c = acordes[(passo >> 4) % 4], b = passo % 16, n = tema[(b + (passo >> 6) * 3) % 16], fim = hora > 860;
+    if (b === 0) c.slice(0, 3).forEach(f => nota(f / 2, 5.4, 'triangle', .022, q, f / 2, 1.4));
+    if (n >= 0 && (b % 2 === 0 || forma || fim)) { const f = c[n]; if (forma === 1) nota(f * 4, .14, 'triangle', .022, q); else if (forma === 2) nota(f / 2, .3, 'triangle', .07, q); else if (forma === 3) nota(f * 2, 1.1, 'sine', .032, q, f * 2, .12); else nota(f * 2, .6, 'triangle', .024, q); }
+    if (fim && b % 4 === 0) nota(55, .3, 'sine', .14, q, 45);
+    passo++; vez += fim ? .24 : .31;
+  }
+}, 150);
 
 // ── entrada ──
-const mapa = { KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8, Space: 16 };
-const teclas = new Set(); let toques = 0, mx = 0, my = 0, pausado = false, ponteiro = false, apertado = false;
+const mapa = { KeyW: 17, ArrowUp: 17, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8, Space: 16, KeyZ: 16, KeyX: 32, KeyJ: 32, ShiftLeft: 32, ShiftRight: 32, Enter: 128, NumpadEnter: 128, Digit1: 256, Digit2: 512, Digit3: 1024, Numpad1: 256, Numpad2: 512, Numpad3: 1024, KeyQ: 2048, KeyE: 4096 };
+const teclas = new Set(), dedos = new Set(); let toques = 0, mx = 0, my = 0, pausado = false, rodou = false;
 const pausa = document.getElementById('pausa');
-const acorda = () => { audio ??= new (window.AudioContext || webkitAudioContext)(); audio.resume?.(); };
-const para = v => { pausado = v; pausa.hidden = !v; if (v) { teclas.clear(); apertado = false; } else tela.focus({ preventScroll: true }); };
+const acorda = () => { if (!audio) { audio = new (window.AudioContext || webkitAudioContext)(); saida = audio.createDynamicsCompressor(); saida.connect(audio.destination); } audio.resume?.(); };
+const para = v => { pausado = v; pausa.hidden = !v; if (v) { teclas.clear(); dedos.clear(); } else tela.focus({ preventScroll: true }); };
 addEventListener('keydown', e => {
   if (e.target.closest?.('button') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyP' && !e.repeat) { para(!pausado); return; }
-  const m = mapa[e.code], especial = e.code === 'Enter' || e.key === 'Shift';
-  if (!m && !especial) return;
-  e.preventDefault(); acorda(); if (m) teclas.add(e.code);
-  if (e.repeat) return;
-  if (e.key === 'Shift') toques |= 32; if (e.code === 'Enter' || e.code === 'Space') toques |= 128; if (e.code === 'Space') toques |= 16;
+  const m = mapa[e.code]; if (!m) return;
+  e.preventDefault(); acorda(); teclas.add(e.code); if (!e.repeat) toques |= m;
 });
 addEventListener('keyup', e => teclas.delete(e.code));
-const aponta = e => { const r = tela.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width * 3200; my = (e.clientY - r.top) / r.height * 1800; };
-tela.addEventListener('pointermove', e => { aponta(e); ponteiro = true; });
-tela.addEventListener('pointerdown', e => { aponta(e); acorda(); ponteiro = apertado = true; toques |= 64; });
-addEventListener('pointerup', () => apertado = false);
+tela.addEventListener('pointerdown', e => { const r = tela.getBoundingClientRect(); mx = (e.clientX - r.left) / r.width * L * 10; my = (e.clientY - r.top) / r.height * A * 10; acorda(); toques |= 64; });
+for (const b of document.querySelectorAll('#dedos button')) { const v = +b.dataset.b; b.onpointerdown = e => { e.preventDefault(); acorda(); dedos.add(v); toques |= v; }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => dedos.delete(v); }
 pausa.onclick = () => para(false);
 addEventListener('blur', () => { if (rodou) para(true); });
 document.getElementById('som').onclick = e => { mudo = !mudo; e.target.textContent = mudo ? 'Som desligado' : 'Som ligado'; e.target.setAttribute('aria-pressed', !mudo); e.target.blur(); };
-document.getElementById('cheia').onclick = e => { e.target.blur(); const m = document.getElementById('mesa'); Promise.resolve(m.requestFullscreen?.()).catch(() => {}); tela.focus(); };
+document.getElementById('cheia').onclick = e => { e.target.blur(); Promise.resolve(document.getElementById('palco').requestFullscreen?.()).catch(() => {}); tela.focus(); };
 
 // ── o jogo em Blood ──
-let rodou = false;
 const CAP = 65536, le = new TextDecoder();
-function avisa(s) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#170f2a'; g.fillRect(0, 0, 960, 540); g.fillStyle = '#fff3dc'; g.font = fonte(9); g.textAlign = 'center'; g.fillText(s, 480, 250); }
+function avisa(s) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0b0818'; g.fillRect(0, 0, 1440, 810); g.fillStyle = '#fff3dc'; g.font = fonte(12); g.textAlign = 'center'; g.fillText(s, 720, 390); }
 (async () => {
   const bytes = Uint8Array.from(atob(WASM), c => c.charCodeAt(0));
-  const { instance: { exports: b } } = await WebAssembly.instantiate(bytes, {});
+  const [{ instance: { exports: b } }] = await Promise.all([WebAssembly.instantiate(bytes, {}), carrega()]);
   b.__wasm_call_ctors?.();
-  const buf = b.blood_alloc(CAP, 16) >>> 0, jogo = b.game_new(Math.random() * 2 ** 31 >>> 0);
-  let antes = performance.now();
+  const buf = b.blood_alloc(CAP, 16) >>> 0, jogo = b.game_new(1);
+  let antes = performance.now(), antesBits = 0;
   const quadro = agora => {
-    const ms = Math.min(50, Math.max(0, Math.round(agora - antes)));
+    const ms = Math.min(34, Math.max(0, Math.round(agora - antes)));
     if (!pausado && ms > 0) {
       antes = agora;
-      let bits = toques; toques = 0; for (const t of teclas) bits |= mapa[t] || 0;
-      if (ponteiro) bits |= 256; if (apertado) bits |= 16;
+      let bits = 0; for (const t of teclas) bits |= mapa[t]; for (const d of dedos) bits |= d;
+      // Um toque rápido entre dois quadros também conta.
+      const novos = toques & ~(antesBits & ~bits); bits |= novos; toques &= ~novos; antesBits = bits;
       if (bits & 192) rodou = true;
       try {
         const n = b.game_frame(jogo, ms, bits, Math.round(mx), Math.round(my), buf, CAP) >>> 0;
-        pinta(le.decode(new Uint8Array(b.memory.buffer, buf, n)).split('\n'), agora);
+        pinta(le.decode(new Uint8Array(b.memory.buffer, buf, n)).split('\n'), agora, ms / 1000);
       } catch (erro) { console.error(erro); avisa('O jogo parou por um erro. Recarregue a página para recomeçar.'); return; }
     } else if (pausado) antes = agora;
     requestAnimationFrame(quadro);
