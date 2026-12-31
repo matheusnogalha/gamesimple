@@ -8,3 +8,5 @@
 *.obj
 /cozinha
 arte/saida/
+direcao/base_*.png
+__pycache__/

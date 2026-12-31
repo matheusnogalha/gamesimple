@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>O vale como RPG</title>
+<meta name="claude:search" content="Desenho de O vale que acorda como RPG isométrico, em português: a meta de quem joga, os confrontos em turnos sem matar ninguém, como os companheiros evoluem, o peso das escolhas e a base técnica. Traz duas imagens em pixel art de como o jogo fica, uma vila e um confronto no tabuleiro.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@500;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:#1b1633;color:#f1e6dc;font:500 18px/1.5 "Alegreya Sans","Segoe UI",sans-serif;overflow-x:clip}
+img{display:block;width:100%;height:auto}
+.cena{background:#0f0b20}.cena img{max-width:1240px;margin:0 auto}
+section{padding:36px 18px}section>*{max-width:640px;margin-left:auto;margin-right:auto}
+h1,h2{font-family:Alegreya,Georgia,serif;line-height:1.08;text-wrap:balance}h1{font-size:40px;margin-top:0;margin-bottom:14px}h2{font-size:30px;margin-top:0;margin-bottom:12px}
+p{margin-top:0;margin-bottom:12px}b{font-weight:800}
+.b{background:#56344f}.c{background:#c4573f;color:#fff8ee}
+ul{padding:0;list-style:none;margin-top:0;margin-bottom:12px}li{padding:10px 0;border-top:1px solid #ffffff2e}
+.m{display:grid;grid-template-columns:1fr 2fr 1fr;gap:4px;margin-top:18px;margin-bottom:18px;text-align:center;line-height:1.25;font-size:16px}
+.m div{padding:14px 6px;background:#3a3150}.m div:nth-child(2){background:#e7b45c;color:#2a1830}.m div:nth-child(3){background:#a8382f}.m b{display:block}
+a{color:#ffd59a}
+</style>
+</head>
+<body>
+<div class="cena"><img src="vila.png" width="1440" height="810" alt="Vila isométrica ao entardecer: Pimenta conversa com Grumo na praça e escolhe entre escutar e responder com raiva"></div>
+<section>
+<h1>Achar Damião e fazer amanhã chegar</h1>
+<p>Damião, pai de Pimenta, entrou no vale e não voltou. Todo dia, quando o sino toca, o vale esquece tudo e recomeça. Ela, não.</p>
+<p>Quem joga atravessa cinco regiões atrás dele. Em cada uma há uma vila, missões, segredos e um monstro que perdeu o controle. A comida deixa de ser meta. As máscaras saem do jogo e ficam só no sentido da história.</p>
+</section>
+<div class="cena"><img src="confronto.png" width="1440" height="810" alt="Confronto em tabuleiro isométrico: o Sineiro, um monstro com um sino no lugar da cabeça, ameaça as casas vermelhas enquanto Pimenta pode andar pelas azuis"></div>
+<section class="b">
+<h2>Ninguém é morto no confronto</h2>
+<p>O monstro mostra onde vai bater. Você move o grupo pelo tabuleiro e escolhe, em turnos:</p>
+<ul>
+<li><b>Escutar</b> descobre uma verdade dele, mas quem escuta fica exposto.</li>
+<li><b>Proteger</b> segura o golpe no lugar de outro.</li>
+<li><b>Enfrentar</b> derruba a defesa e abre caminho. Demais, ele se fecha.</li>
+<li><b>Pedir ajuda</b> junta a força de dois amigos.</li>
+</ul>
+<p>Com as três verdades, ele se acalma e pode andar com você. Se o grupo cair, o sino toca: o dia volta, e as verdades que você ouviu ficam.</p>
+</section>
+<section>
+<h2>Cada amigo cresce do jeito que você o trata</h2>
+<p>Ossinho é cauteloso, Grumo é bravo e Dona Traça sente falta de alguém. Cada um tem uma medida que sobe quando você usa a força dele e desce quando você o ignora:</p>
+<div class="m"><div><b>Calado</b>some quando você precisa</div><div><b>Na hora certa</b>força inteira e golpes em dupla</div><div><b>Transborda</b>age sozinho</div></div>
+<p>É aqui que entra a sua ideia de usar na hora certa ou deixar com fome. Com o tempo, cada amigo muda de forma e ganha habilidades por um de dois caminhos. Pimenta evolui com as verdades que descobre, e não com quantos venceu.</p>
+</section>
+<section class="b">
+<h2>O dia recomeça, a escolha não</h2>
+<p>As pessoas esquecem, mas quem anda com Pimenta guarda o que você fez. Um exemplo da primeira região:</p>
+<ul>
+<li><b>O padeiro espera uma filha que foi embora.</b> Você pode contar que ela não volta ou deixar que ele continue esperando.</li>
+<li><b>Se contar,</b> Dona Traça para de falar com você por um tempo, e a casa dele se abre.</li>
+<li><b>Se calar,</b> ela confia mais em você, e ele se torna um dos que defendem o Sineiro.</li>
+</ul>
+<p>As escolhas decidem quem anda com você, quais lugares se abrem e quem está ao seu lado no fim.</p>
+</section>
+<section class="c">
+<h2>O Blood serve para começar, não para o jogo inteiro</h2>
+<p>Ele roda bem no navegador e monta o jogo em cerca de um segundo. Mas os próprios autores avisam que a linguagem <a style="color:#fff" href="https://github.com/anomalyco/blood">está no começo e vai mudar sem manter o que já foi feito</a>. Também não tem editor de mapas pronto para isso.</p>
+<p><b>Minha recomendação:</b> fazer a primeira região em Blood, com mapas, falas e missões em arquivos separados. Se você gostar dela, o jogo completo passa para o Godot, um programa gratuito próprio para jogos, e esses arquivos vão junto. As regras precisariam ser reescritas.</p>
+</section>
+<section>
+<h2>O que seria a primeira região</h2>
+<p>Uma vila, uma floresta e a torre do Sineiro. Três companheiros, seis missões, quatro tipos de confronto e uma escolha que muda o final da região. Imagino de 40 a 60 minutos de jogo.</p>
+<p>As duas imagens são um estudo do visual, ainda não são o jogo.</p>
+</section>
+</body>
+</html>
